@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+
+eval/images/*
+!eval/images/.gitkeep
+eval/results/*
+!eval/results/.gitkeep

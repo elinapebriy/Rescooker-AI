@@ -1,0 +1,27 @@
+{
+  "model": "gemini-3-flash-preview",
+  "images": [
+    {
+      "file": "kangkung-tempe.jpg",
+      "expected": ["kangkung", "tempe"],
+      "nonFood": false,
+      "notes": "dua bahan, cahaya redup"
+    },
+    {
+      "file": "isi-kulkas.jpg",
+      "expected": [
+        "telur",
+        { "name": "sawi", "aliases": ["sawi hijau"] },
+        "tomat"
+      ],
+      "nonFood": false,
+      "notes": "foto lebar, banyak item kecil"
+    },
+    {
+      "file": "mobil.jpg",
+      "expected": [],
+      "nonFood": true,
+      "notes": "kontrol negatif; model harus mengembalikan 0 item"
+    }
+  ]
+}
