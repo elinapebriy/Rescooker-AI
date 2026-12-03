@@ -34,6 +34,7 @@ function safeRatio(numerator, denominator) {
 
 function evaluateImage(image, detectedItems, classifyIngredient) {
   const expected = toExpectedEntries(image.expected);
+  const partial = Boolean(image.partial);
   const items = (detectedItems || [])
     .map((item) => {
       const name = String(item?.name || '').trim();
@@ -93,13 +94,14 @@ function evaluateImage(image, detectedItems, classifyIngredient) {
     matched,
     missed,
     extra,
+    partial,
     expectedCount,
     matchedCount,
     rawDetectedCount,
     detectedCount,
     recall: safeRatio(matchedCount, expectedCount),
-    precision: safeRatio(matchedCount, detectedCount),
-    rawPrecision: safeRatio(matchedCount, rawDetectedCount),
+    precision: partial ? null : safeRatio(matchedCount, detectedCount),
+    rawPrecision: partial ? null : safeRatio(matchedCount, rawDetectedCount),
     nonFoodFalsePositives: blocked.length,
     postGuardNonFoodFP: image.nonFood ? detectedCount : 0
   };
@@ -117,6 +119,13 @@ function aggregate(results) {
     acc.latencyMs += result.latencyMs || 0;
     acc.totalTokens += result.totalTokens || 0;
     if (result.error) acc.errors += 1;
+    if (result.partial) {
+      acc.partialImages += 1;
+    } else {
+      acc.fullMatched += result.matchedCount || 0;
+      acc.fullDetected += result.detectedCount || 0;
+      acc.fullRawDetected += result.rawDetectedCount || 0;
+    }
     if (result.nonFood) {
       acc.nonFoodImages += 1;
       if ((result.detected || []).length > 0) acc.nonFoodImagesWithRawDetection += 1;
@@ -134,6 +143,10 @@ function aggregate(results) {
     latencyMs: 0,
     totalTokens: 0,
     errors: 0,
+    fullMatched: 0,
+    fullDetected: 0,
+    fullRawDetected: 0,
+    partialImages: 0,
     nonFoodImages: 0,
     nonFoodImagesWithRawDetection: 0,
     nonFoodImagesWithPostGuardDetection: 0
@@ -143,8 +156,8 @@ function aggregate(results) {
     ...totals,
     images: results.length,
     recall: safeRatio(totals.matched, totals.expected),
-    precision: safeRatio(totals.matched, totals.detected),
-    rawPrecision: safeRatio(totals.matched, totals.rawDetected),
+    precision: safeRatio(totals.fullMatched, totals.fullDetected),
+    rawPrecision: safeRatio(totals.fullMatched, totals.fullRawDetected),
     avgLatencyMs: results.length ? totals.latencyMs / results.length : 0,
     nonFoodRawDetectionRate: safeRatio(totals.nonFoodImagesWithRawDetection, totals.nonFoodImages),
     nonFoodPostGuardDetectionRate: safeRatio(totals.nonFoodImagesWithPostGuardDetection, totals.nonFoodImages)

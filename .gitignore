@@ -3,6 +3,7 @@ node_modules/
 
 eval/images/*
 !eval/images/.gitkeep
+!eval/images/ATTRIBUTION.md
 eval/results/*
 !eval/results/.gitkeep
 audit/

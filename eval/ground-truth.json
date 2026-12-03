@@ -1,4 +1,143 @@
 {
   "model": "gemini-3-flash-preview",
-  "images": []
+  "images": [
+    {
+      "file": "kangkung.jpg",
+      "expected": ["kangkung"],
+      "category": "sayur",
+      "nonFood": false,
+      "notes": "Starter: satu ikat kangkung.",
+      "source": "https://commons.wikimedia.org/wiki/File:Arya-kangkung-ipomoea_aquatica-Pilangsari_2019_01.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "tempe.jpg",
+      "expected": ["tempe"],
+      "category": "protein",
+      "nonFood": false,
+      "notes": "Starter: tempe mentah.",
+      "source": "https://commons.wikimedia.org/wiki/File:Tempeh_003.jpg",
+      "license": "CC0"
+    },
+    {
+      "file": "tahu.jpg",
+      "expected": ["tahu"],
+      "category": "protein",
+      "nonFood": false,
+      "notes": "Starter: tahu putih.",
+      "source": "https://commons.wikimedia.org/wiki/File:Japanese_SilkyTofu_(Kinugoshi_Tofu).JPG",
+      "license": "CC BY-SA 3.0"
+    },
+    {
+      "file": "tomat.jpg",
+      "expected": ["tomat"],
+      "category": "sayur",
+      "nonFood": false,
+      "notes": "Starter: tomat beberapa tingkat kematangan.",
+      "source": "https://commons.wikimedia.org/wiki/File:Organic_home-grown_tomatoes_-_unripe_to_ripe.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "wortel.jpg",
+      "expected": ["wortel"],
+      "category": "sayur",
+      "nonFood": false,
+      "notes": "Starter: wortel berbagai warna.",
+      "source": "https://commons.wikimedia.org/wiki/File:Carrots_of_many_colors.jpg",
+      "license": "Public domain"
+    },
+    {
+      "file": "telur.jpg",
+      "expected": ["telur"],
+      "category": "protein",
+      "nonFood": false,
+      "notes": "Starter: telur tanpa cangkang.",
+      "source": "https://commons.wikimedia.org/wiki/File:Chicken_Egg_without_Eggshell_5859.jpg",
+      "license": "CC BY 3.0"
+    },
+    {
+      "file": "pisang.jpg",
+      "expected": ["pisang"],
+      "category": "buah",
+      "nonFood": false,
+      "notes": "Starter: pisang cavendish.",
+      "source": "https://commons.wikimedia.org/wiki/File:Bananas_on_black_background_02.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "bawang-putih.jpg",
+      "expected": ["bawang putih"],
+      "category": "bumbu",
+      "nonFood": false,
+      "notes": "Starter: bawang putih.",
+      "source": "https://commons.wikimedia.org/wiki/File:Garlic_bulbs_and_cloves.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "bawang-merah.jpg",
+      "expected": ["bawang merah"],
+      "category": "bumbu",
+      "nonFood": false,
+      "notes": "Starter: bawang merah.",
+      "source": "https://commons.wikimedia.org/wiki/File:Shallots.jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    {
+      "file": "mixed-cutting-board.jpg",
+      "expected": [{ "name": "bawang bombay", "aliases": ["bawang merah", "onion"] }],
+      "category": "bumbu",
+      "partial": true,
+      "nonFood": false,
+      "notes": "Campuran; ground truth parsial, fokus bawang bombay.",
+      "source": "https://commons.wikimedia.org/wiki/File:Onion_and_a_group_of_vegetables_on_a_cutting_board.jpg",
+      "license": "CC0"
+    },
+    {
+      "file": "mixed-kitchen-vegetables.jpg",
+      "expected": ["wortel", { "name": "paprika", "aliases": ["bell pepper", "red bell pepper"] }],
+      "category": "sayur",
+      "partial": true,
+      "nonFood": false,
+      "notes": "Campuran; paprika merah dan wortel.",
+      "source": "https://commons.wikimedia.org/wiki/File:Woman_prepares_vegetables_in_kitchen_with_cutting_board_and_knife_during_meal_preparation.jpg",
+      "license": "CC BY 2.0"
+    },
+    {
+      "file": "mixed-carrots-lettuce.jpg",
+      "expected": ["wortel", { "name": "selada", "aliases": ["lettuce", "romaine lettuce"] }],
+      "category": "sayur",
+      "partial": true,
+      "nonFood": false,
+      "notes": "Campuran; wortel dan selada romaine.",
+      "source": "https://commons.wikimedia.org/wiki/File:11._place_vegetables_on_cutting_board.jpg",
+      "license": "CC0"
+    },
+    {
+      "file": "negative-car.jpg",
+      "expected": [],
+      "category": "non-food",
+      "nonFood": true,
+      "notes": "Kontrol negatif: mobil.",
+      "source": "https://commons.wikimedia.org/wiki/File:A_Brouhot_car_in_Paris,_1910.jpg",
+      "license": "Public domain"
+    },
+    {
+      "file": "negative-laptop.jpg",
+      "expected": [],
+      "category": "non-food",
+      "nonFood": true,
+      "notes": "Kontrol negatif: laptop.",
+      "source": "https://commons.wikimedia.org/wiki/File:Notebook_computer.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "negative-spoon.jpg",
+      "expected": [],
+      "category": "non-food",
+      "nonFood": true,
+      "notes": "Kontrol negatif: sendok.",
+      "source": "https://commons.wikimedia.org/wiki/File:Eetlepel.jpg",
+      "license": "CC BY-SA 4.0"
+    }
+  ]
 }

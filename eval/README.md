@@ -47,6 +47,8 @@ Untuk mock InferHub, arahkan `INFERHUB_API_BASE` ke server lokal, misalnya `http
 
 ## Menambah foto
 
+Ground truth starter berisi 15 foto dari Wikimedia Commons: 9 foto satu bahan, 3 foto campuran dengan ground truth parsial, dan 3 kontrol negatif. Atribusi ada di `eval/images/ATTRIBUTION.md`.
+
 1. Taruh foto di `eval/images/`.
 2. Isi `eval/ground-truth.json` (contoh lengkap di `ground-truth.example.json`).
 
@@ -72,6 +74,13 @@ Format:
       "nonFood": false
     },
     {
+      "file": "meja-sayur.jpg",
+      "expected": ["wortel", "paprika"],
+      "partial": true,
+      "nonFood": false,
+      "notes": "foto campuran; hanya item utama yang dicatat"
+    },
+    {
       "file": "mobil.jpg",
       "expected": [],
       "nonFood": true,
@@ -82,6 +91,8 @@ Format:
 ```
 
 `expected` boleh string atau `{ name, aliases }`. Pencocokan memakai containment setelah normalisasi, jadi `telur` cocok dengan `Telur Ayam`.
+
+`partial: true` menandai ground truth yang tidak lengkap. Recall tetap dihitung, tapi deteksi tambahan tidak dihitung sebagai precision.
 
 ## Menjalankan
 

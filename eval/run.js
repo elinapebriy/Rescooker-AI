@@ -169,7 +169,7 @@ function validateEntries(entries, imagesDir) {
 
   const listed = new Set(entries.map((entry) => entry.file));
   const files = fs.readdirSync(imagesDir)
-    .filter((file) => !file.startsWith('.') && file !== 'README.md')
+    .filter((file) => !file.startsWith('.') && !file.toLowerCase().endsWith('.md'))
     .filter((file) => fs.statSync(path.join(imagesDir, file)).isFile());
   const unlisted = files.filter((file) => !listed.has(file));
   if (unlisted.length > 0) {

@@ -186,6 +186,21 @@ assert.strictEqual(nonFoodUnknown.detectedCount, 1);
 assert.strictEqual(nonFoodUnknown.unknown.length, 1);
 assert.strictEqual(nonFoodUnknown.postGuardNonFoodFP, 1);
 
+const mixedPartial = evaluateImage(
+  { file: 'mixed.jpg', expected: ['tomat', 'wortel'], partial: true },
+  [{ name: 'Tomat' }, { name: 'Wortel' }, { name: 'Bawang merah' }],
+  classifier
+);
+assert.strictEqual(mixedPartial.matchedCount, 2);
+assert.strictEqual(mixedPartial.extra.length, 1);
+assert.strictEqual(mixedPartial.partial, true);
+assert.strictEqual(mixedPartial.precision, null);
+assert.strictEqual(mixedPartial.rawPrecision, null);
+const partialSummary = aggregate([mixedPartial]);
+assert.strictEqual(partialSummary.recall, 1);
+assert.strictEqual(partialSummary.precision, null);
+assert.strictEqual(partialSummary.partialImages, 1);
+
 const summary = aggregate([perfect, partial, extra, nonFoodBlocked, nonFoodUnknown]);
 assert.strictEqual(summary.expected, 5);
 assert.strictEqual(summary.matched, 4);
