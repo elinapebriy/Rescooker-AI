@@ -7,7 +7,8 @@
     "watch:css": "tailwindcss -i ./src/tailwind.css -o ./assets/tailwind.css --watch",
     "eval": "node eval/run.js",
     "eval:dry": "node eval/run.js --dry-run",
-    "eval:selftest": "node eval/selftest.js"
+    "eval:selftest": "node eval/selftest.js",
+    "audit:candidates": "node scripts/audit-candidates.js"
   },
   "devDependencies": {
     "@phosphor-icons/web": "^2.1.2",

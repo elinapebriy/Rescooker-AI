@@ -10,6 +10,13 @@ const prompts = require('./prompts');
 const { loadLexicon, createClassifier } = require('./lib/lexicon');
 const { evaluateImage, aggregate, expectedNames, toExpectedEntries, formatPercent } = require('./lib/metrics');
 const { generateContent, extractText, parseJsonText, MissingKeyError, AuthError } = require('./lib/gemini');
+const {
+  generateInferHub,
+  extractInferHubText,
+  normalizeUsage,
+  MissingInferHubKeyError,
+  InferHubAuthError
+} = require('./lib/inferhub');
 
 const EVAL_DIR = __dirname;
 
@@ -19,8 +26,9 @@ function parseArgs(argv) {
     images: path.join(EVAL_DIR, 'images'),
     out: path.join(EVAL_DIR, 'results'),
     prompt: 'both',
+    provider: 'gemini',
     model: null,
-    maxDim: 1024,
+    maxDim: 1280,
     limit: null,
     dryRun: false,
     verbose: false,
@@ -47,6 +55,9 @@ function parseArgs(argv) {
         break;
       case '--prompt':
         args.prompt = next();
+        break;
+      case '--provider':
+        args.provider = next();
         break;
       case '--model':
         args.model = next();
@@ -78,6 +89,9 @@ function parseArgs(argv) {
   if (!['v1', 'v2', 'both'].includes(args.prompt)) {
     throw new Error('--prompt harus v1, v2, atau both');
   }
+  if (!['gemini', 'inferhub'].includes(args.provider)) {
+    throw new Error('--provider harus gemini atau inferhub');
+  }
   if (!Number.isFinite(args.maxDim) || args.maxDim < 0) {
     throw new Error('--max-dim harus angka >= 0');
   }
@@ -93,17 +107,19 @@ function printHelp() {
 
 Usage:
   GEMINI_API_KEY=... node eval/run.js [options]
+  INFERHUB_API_KEY=... node eval/run.js --provider inferhub --model gemini-3.8-flash
 
 Options:
-  --prompt v1|v2|both   default: both
-  --model <name>        default: dari ground-truth, lalu gemini-3-flash-preview
-  --max-dim <px>        default: 1024 (0 = kirim file asli)
-  --limit <n>           proses n gambar pertama
-  --ground-truth <path> default: eval/ground-truth.json
-  --images <dir>        default: eval/images
-  --out <dir>           default: eval/results
-  --dry-run             validasi ground truth tanpa memanggil API
-  --verbose             simpan teks mentah model di hasil JSON
+  --provider gemini|inferhub  default: gemini
+  --prompt v1|v2|both         default: both
+  --model <name>              default: dari ground-truth, lalu gemini-3-flash-preview
+  --max-dim <px>              default: 1280 (0 = kirim file asli)
+  --limit <n>                 proses n gambar pertama
+  --ground-truth <path>       default: eval/ground-truth.json
+  --images <dir>              default: eval/images
+  --out <dir>                 default: eval/results
+  --dry-run                   validasi ground truth tanpa memanggil API
+  --verbose                   simpan teks mentah model di hasil JSON
   --help
 `);
 }
@@ -187,7 +203,7 @@ function prepareImage(file, maxDim, tmpDir) {
         '-alpha', 'remove',
         '-alpha', 'off',
         '-resize', `${maxDim}x${maxDim}>`,
-        '-quality', '82',
+        '-quality', '85',
         output
       ], { stdio: 'ignore' });
       target = output;
@@ -211,11 +227,48 @@ function prepareImage(file, maxDim, tmpDir) {
   return { base64: buffer.toString('base64'), mimeType, bytes: buffer.length };
 }
 
+async function callProvider({ provider, apiKey, model, prompt, schema, imageBase64, mimeType }) {
+  if (provider === 'inferhub') {
+    const { json, latencyMs } = await generateInferHub({
+      apiKey,
+      model,
+      prompt,
+      schema,
+      imageBase64,
+      mimeType
+    });
+    return {
+      text: extractInferHubText(json),
+      usage: normalizeUsage(json),
+      latencyMs
+    };
+  }
+
+  const { json, latencyMs } = await generateContent({
+    apiKey,
+    model,
+    prompt,
+    schema,
+    imageBase64,
+    mimeType
+  });
+  return {
+    text: extractText(json),
+    usage: {
+      promptTokens: json?.usageMetadata?.promptTokenCount || 0,
+      candidateTokens: json?.usageMetadata?.candidatesTokenCount || 0,
+      totalTokens: json?.usageMetadata?.totalTokenCount || 0
+    },
+    latencyMs
+  };
+}
+
 async function runOne({
   entry,
   image,
   version,
   promptDef,
+  provider,
   apiKey,
   model,
   maxDim,
@@ -224,7 +277,8 @@ async function runOne({
   verbose
 }) {
   const prepared = prepareImage(image, maxDim, tmpDir);
-  const { json, latencyMs } = await generateContent({
+  const response = await callProvider({
+    provider,
     apiKey,
     model,
     prompt: promptDef.prompt,
@@ -233,7 +287,7 @@ async function runOne({
     mimeType: prepared.mimeType
   });
 
-  const text = extractText(json);
+  const text = response.text;
   const parsed = parseJsonText(text);
   const items = promptDef.parse(parsed);
   const evaluated = evaluateImage(entry, items, classifier);
@@ -241,10 +295,10 @@ async function runOne({
   return {
     ...evaluated,
     promptVersion: version,
-    latencyMs,
-    totalTokens: json?.usageMetadata?.totalTokenCount || 0,
-    promptTokens: json?.usageMetadata?.promptTokenCount || 0,
-    candidateTokens: json?.usageMetadata?.candidatesTokenCount || 0,
+    latencyMs: response.latencyMs,
+    totalTokens: response.usage.totalTokens,
+    promptTokens: response.usage.promptTokens,
+    candidateTokens: response.usage.candidateTokens,
     imageBytes: prepared.bytes,
     ...(verbose ? { rawText: text } : {})
   };
@@ -292,6 +346,7 @@ function renderMarkdown(payload, versions) {
   lines.push('# Eval RESCOOKER AI');
   lines.push('');
   lines.push(`- Waktu: ${payload.runAt}`);
+  lines.push(`- Provider: ${payload.provider}`);
   lines.push(`- Model: ${payload.model}`);
   lines.push(`- Max dim: ${payload.maxDim || 'asli'}`);
   lines.push(`- Ground truth: ${payload.groundTruth}`);
@@ -333,6 +388,7 @@ function writeResults({ args, gt, results, summaries, versions }) {
 
   const payload = {
     runAt: new Date().toISOString(),
+    provider: args.provider,
     model: args.model,
     maxDim: args.maxDim,
     groundTruth: path.basename(args.groundTruth),
@@ -389,12 +445,16 @@ async function main() {
   }
 
   const groundTruth = loadGroundTruth(args.groundTruth);
-  args.model = args.model || groundTruth.model || 'gemini-3-flash-preview';
+  if (args.provider === 'inferhub' && !args.model && (!groundTruth.model || groundTruth.model === 'gemini-3-flash-preview')) {
+    console.warn('[warn] Set --model untuk InferHub, mis. --model gemini-3.8-flash.');
+  }
+  args.model = args.model || groundTruth.model || (args.provider === 'inferhub' ? 'gemini-3.8-flash' : 'gemini-3-flash-preview');
 
   const allEntries = groundTruth.images;
   const entries = allEntries.slice(0, args.limit || undefined);
   validateEntries(allEntries, args.images);
 
+  console.log(`Provider: ${args.provider}`);
   console.log(`Model: ${args.model}`);
   console.log(`Ground truth: ${args.groundTruth} (${entries.length} gambar)`);
   console.log(`Prompt: ${args.prompt}`);
@@ -416,12 +476,17 @@ async function main() {
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
-    console.log('\nDry run OK. Tidak ada request ke Gemini.');
+    console.log('\nDry run OK. Tidak ada request ke provider.');
     return;
   }
 
-  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+  const apiKey = args.provider === 'inferhub'
+    ? (process.env.INFERHUB_API_KEY || '')
+    : (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '');
   if (!apiKey) {
+    if (args.provider === 'inferhub') {
+      throw new MissingInferHubKeyError('Set INFERHUB_API_KEY=... lalu jalankan lagi.');
+    }
     throw new MissingKeyError('Set GEMINI_API_KEY=... lalu jalankan lagi.');
   }
 
@@ -440,6 +505,7 @@ async function main() {
             image,
             version,
             promptDef: prompts[version],
+            provider: args.provider,
             apiKey,
             model: args.model,
             maxDim: args.maxDim,
@@ -450,7 +516,7 @@ async function main() {
           results[version].push(result);
           console.log(`[${version}] ${entry.file}: recall ${result.matchedCount}/${result.expectedCount}, detected ${result.detectedCount}, blocked ${result.blocked.length}, unknown ${result.unknown.length}, ${Math.round(result.latencyMs)}ms`);
         } catch (error) {
-          if (error instanceof AuthError) throw error;
+          if (error instanceof AuthError || error instanceof InferHubAuthError) throw error;
           results[version].push(failedResult(entry, version, error));
           console.error(`[${version}] ${entry.file}: ERROR ${error.message}`);
         }
@@ -472,6 +538,9 @@ main().catch((error) => {
   console.error(`\nGagal: ${error.message}`);
   if (error instanceof MissingKeyError) {
     console.error('Contoh: GEMINI_API_KEY=xxx node eval/run.js');
+  }
+  if (error instanceof MissingInferHubKeyError) {
+    console.error('Contoh: INFERHUB_API_KEY=sk-airo-... node eval/run.js --provider inferhub --model gemini-3.8-flash');
   }
   process.exitCode = 1;
 });

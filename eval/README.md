@@ -20,9 +20,30 @@ Tidak perlu dependency tambahan. Node 20+ (fetch bawaan).
 export GEMINI_API_KEY="..."
 ```
 
-Opsional: ImageMagick (`magick`) dipakai untuk mengecilkan foto ke 1024px seperti aplikasi. Tanpa ImageMagick, harness memakai file asli.
+Opsional: ImageMagick (`magick`) dipakai untuk mengecilkan foto ke 1280px seperti aplikasi. Tanpa ImageMagick, harness memakai file asli.
 
 Untuk menguji harness tanpa memanggil Google, arahkan `GEMINI_API_BASE` ke server mock lokal yang mengembalikan bentuk respons Gemini. Default-nya endpoint Google.
+
+### InferHub
+
+```bash
+export INFERHUB_API_KEY="sk-airo-..."
+node eval/run.js --provider inferhub --model gemini-3.8-flash
+```
+
+Harness memakai endpoint OpenAI-compatible `POST /v1/chat/completions` dengan gambar sebagai data URI. `response_format` dicoba berurutan: `json_schema`, lalu `json_object`, lalu tanpa format.
+
+Model yang disarankan untuk dibandingkan:
+
+| Model | Catatan |
+|---|---|
+| `gemini-3.8-flash` | Baseline utama |
+| `qwen3.8-omni-flash` | Kandidat bahan Asia, harga rendah |
+| `claude-sonnet-5-5` | Quality ceiling |
+| `glm-5.3` | Budget stabil |
+| `glm-4.6v` | Floor ultra-murah |
+
+Untuk mock InferHub, arahkan `INFERHUB_API_BASE` ke server lokal, misalnya `http://127.0.0.1:PORT/v1`.
 
 ## Menambah foto
 
@@ -74,6 +95,9 @@ npm run eval:dry
 # bandingkan v1 dan v2
 npm run eval
 
+# lewat InferHub
+node eval/run.js --provider inferhub --model qwen3.8-omni-flash
+
 # hanya v2, 10 foto pertama, resolusi asli
 node eval/run.js --prompt v2 --limit 10 --max-dim 0
 
@@ -100,5 +124,5 @@ Opsi lengkap: `node eval/run.js --help`.
 
 - Foto dan hasil eval tidak di-commit (lihat `.gitignore`).
 - Jangan menaruh API key di repo. Gunakan environment variable.
-- Guard di harness meniru `classifyIngredient()` dari `index.html`. Jika logika itu berubah, ubah juga `eval/lib/lexicon.js`.
+- Guard di harness meniru `classifyIngredient()` dari `index.html`, termasuk longest match dan alias. Jika logika itu berubah, ubah juga `eval/lib/lexicon.js`.
 - v1 dan v2 memakai schema berbeda. v1 meminta `weightKg`/`priceIdr`/`shelfLife`; v2 tidak.

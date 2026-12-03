@@ -213,22 +213,56 @@
                     </div>
 
                     <!-- Preview & Scan Beam -->
-                    <div id="image-preview-wrapper" class="hidden relative rounded-lg overflow-hidden bg-stone-900">
-                        <img id="image-preview" src="" alt="Pratinjau foto bahan pangan" class="w-full max-h-60 object-cover mx-auto">
-                        <div id="scan-overlay" class="hidden absolute inset-0 bg-pantry-leafDark/75 flex flex-col items-center justify-center text-white p-4">
-                            <div class="w-full h-0.5 bg-amber-400 shadow-[0_0_12px_#fbbf24] absolute top-0 left-0 scan-beam"></div>
-                            <i class="ph-bold ph-spinner-gap animate-spin text-2xl text-amber-300 mb-2"></i>
-                            <p class="text-xs font-bold">Membaca bahan...</p>
+                    <div id="image-preview-wrapper" class="hidden rounded-lg overflow-hidden bg-stone-900">
+                        <div class="relative">
+                            <img id="image-preview" src="" alt="Pratinjau foto bahan pangan" class="w-full max-h-60 object-cover mx-auto">
+                            <div id="scan-overlay" class="hidden absolute inset-0 bg-pantry-leafDark/75 flex flex-col items-center justify-center text-white p-4">
+                                <div class="w-full h-0.5 bg-amber-400 shadow-[0_0_12px_#fbbf24] absolute top-0 left-0 scan-beam"></div>
+                                <i class="ph-bold ph-spinner-gap animate-spin text-2xl text-amber-300 mb-2"></i>
+                                <p class="text-xs font-bold">Membaca bahan...</p>
+                                <p id="scan-elapsed" class="text-[11px] text-white/80 mt-1">0 dtk</p>
+                                <button type="button" onclick="cancelScan()" class="mt-3 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/30">
+                                    Batal
+                                </button>
+                            </div>
+                            <button type="button" onclick="resetScanner()" aria-label="Tutup preview foto" class="absolute top-2.5 right-2.5 bg-stone-950/85 hover:bg-stone-950 text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1">
+                                <i class="ph ph-x"></i> Tutup
+                            </button>
                         </div>
-                        <button type="button" onclick="resetScanner()" class="absolute top-2.5 right-2.5 bg-stone-950/85 hover:bg-stone-950 text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1">
-                            <i class="ph ph-arrows-counter-clockwise"></i> Ulang
-                        </button>
+                        <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 bg-stone-900">
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="triggerPhotoUpload()" class="px-3 py-2 rounded-lg bg-pantry-leaf hover:bg-pantry-leafDark text-white text-xs font-bold inline-flex items-center gap-1.5">
+                                    <i class="ph-bold ph-plus"></i>
+                                    <span>Tambah foto</span>
+                                </button>
+                                <button type="button" onclick="openLiveCamera()" aria-label="Tambah foto dengan kamera" title="Kamera" class="p-2 rounded-lg bg-stone-800 hover:bg-stone-700 text-white border border-stone-700">
+                                    <i class="ph-bold ph-camera"></i>
+                                </button>
+                            </div>
+                            <span id="scan-photo-count" class="font-mono text-[11px] text-stone-300"></span>
+                        </div>
+                        <div id="scan-error" role="alert" class="hidden m-2 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center justify-between gap-2">
+                            <span id="scan-error-text">Gagal memindai.</span>
+                            <button type="button" onclick="retryScan()" class="px-2.5 py-1.5 rounded-md bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold shrink-0">Coba lagi</button>
+                        </div>
+                        <div id="scan-quality" role="status" aria-live="polite" class="hidden m-2 p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-xs text-amber-950">
+                            <div class="flex items-start gap-2">
+                                <i class="ph-fill ph-warning-octagon text-amber-600 text-lg shrink-0 mt-0.5"></i>
+                                <div class="min-w-0 flex-1">
+                                    <p id="scan-quality-text" class="leading-relaxed"></p>
+                                    <div class="flex flex-wrap gap-2 mt-2">
+                                        <button type="button" onclick="proceedScanAnyway()" class="px-3 py-2 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">Tetap lanjut</button>
+                                        <button type="button" onclick="triggerPhotoUpload()" class="px-3 py-2 rounded-md bg-white border border-amber-300 text-amber-950 text-xs font-bold">Ganti foto</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
                 <!-- Manual & Voice Input -->
                 <div class="space-y-2 pt-1">
-                    <label for="manual-item-input" class="block text-xs font-bold text-pantry-ink">Atau ketik bahan</label>
+                    <label for="manual-item-input" class="block text-xs font-bold text-pantry-ink">Tambah bahan terlewat</label>
                     <div class="flex gap-2">
                         <input type="text" id="manual-item-input" placeholder="Kangkung, tempe, telur..." class="flex-1 min-w-0 text-sm px-3.5 py-2.5 rounded-xl border border-pantry-line bg-pantry-paper focus:outline-none focus:ring-2 focus:ring-pantry-leaf" onkeydown="if(event.key==='Enter') addManualItem()">
                         <button type="button" id="btn-voice-input" onclick="startVoiceInput()" aria-label="Dikte Suara Bahan" title="Dikte Suara" class="p-2.5 rounded-xl bg-pantry-sand hover:bg-pantry-line text-pantry-ink transition">
@@ -246,9 +280,15 @@
             <div class="lg:col-span-7 min-w-0 bg-pantry-card rounded-xl border border-pantry-line p-5 sm:p-6 space-y-5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2 class="font-bold text-lg text-pantry-ink">Bahanmu</h2>
-                    <span id="detected-count-badge" class="font-mono text-xs font-bold px-3 py-1 rounded-lg bg-pantry-sand text-pantry-ink border border-pantry-line">
-                        0 BAHAN
-                    </span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="focusManualIngredientInput()" aria-label="Tambah bahan yang terlewat" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-pantry-line bg-pantry-paper hover:bg-pantry-sand text-xs font-bold text-pantry-ink">
+                            <i class="ph-bold ph-plus"></i>
+                            <span>Tambah bahan</span>
+                        </button>
+                        <span id="detected-count-badge" class="font-mono text-xs font-bold px-3 py-1 rounded-lg bg-pantry-sand text-pantry-ink border border-pantry-line">
+                            0 BAHAN
+                        </span>
+                    </div>
                 </div>
 
                 <!-- Responsible AI Food Safety Notice -->
@@ -474,6 +514,28 @@
         </div>
     </div>
 
+    <!-- Rename Ingredient Modal -->
+    <div id="rename-modal" role="dialog" aria-modal="true" aria-labelledby="rename-modal-title" tabindex="-1" class="hidden fixed inset-0 z-50 bg-stone-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-pantry-card rounded-xl max-w-md w-full max-h-[calc(100vh-2rem)] overflow-y-auto p-6 shadow-2xl border border-pantry-line space-y-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-pantry-sand text-pantry-ink flex items-center justify-center shrink-0">
+                    <i class="ph-bold ph-pencil-simple text-xl"></i>
+                </div>
+                <div>
+                    <span class="text-xs uppercase tracking-wider text-pantry-terracottaDark font-bold">Koreksi</span>
+                    <h3 id="rename-modal-title" class="font-bold text-base text-pantry-ink">Ubah nama bahan</h3>
+                </div>
+            </div>
+            <label for="rename-input" class="block text-xs font-bold text-pantry-ink">Nama bahan</label>
+            <input type="text" id="rename-input" maxlength="60" autocomplete="off" spellcheck="false" aria-describedby="rename-error" class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-pantry-line bg-pantry-paper focus:outline-none focus:ring-2 focus:ring-pantry-leaf" oninput="document.getElementById('rename-error')?.classList.add('hidden')" onkeydown="if(event.key==='Enter') saveIngredientRename()">
+            <p id="rename-error" role="alert" class="hidden text-xs text-pantry-terracottaDark font-semibold"></p>
+            <div class="flex justify-end gap-2 pt-1">
+                <button type="button" onclick="closeRenameModal()" class="px-4 py-2 rounded-lg text-xs font-bold text-pantry-muted hover:bg-pantry-sand">Batal</button>
+                <button type="button" onclick="saveIngredientRename()" class="px-4 py-2 rounded-lg text-xs font-bold bg-pantry-leaf hover:bg-pantry-leafDark text-white">Simpan</button>
+            </div>
+        </div>
+    </div>
+
     <script src="assets/food-lexicon.js"></script>
     <script>
         // =========================================================================
@@ -485,6 +547,13 @@
         let displayScale = 100;
         let activeCameraStream = null;
         let pendingScan = null;
+        let activeScanController = null;
+        let scanRequestId = 0;
+        let scanTimerId = null;
+        let lastScanRequest = null;
+        let lastPreviewDataUrl = '';
+        let scanPhotoCount = 0;
+        let renameTargetItem = null;
 
         const GEMINI_MODEL = 'gemini-3-flash-preview';
         const API_KEY_STORAGE = 'rescooker.geminiKey';
@@ -496,7 +565,7 @@
             }[ch]));
         }
 
-        const FOOD_LEXICON = window.RESCOOKER_FOOD_LEXICON || { foods: [], nonFood: [] };
+        const FOOD_LEXICON = window.RESCOOKER_FOOD_LEXICON || { foods: [], nonFood: [], aliases: {} };
 
         function normalizeTerm(value) {
             return String(value ?? '').toLowerCase()
@@ -505,25 +574,44 @@
                 .trim();
         }
 
-        const FOOD_PHRASES = new Set(FOOD_LEXICON.foods.map(normalizeTerm));
+        const ALIAS_MAP = new Map(
+            Object.entries(FOOD_LEXICON.aliases || {}).map(([alias, canonical]) => [
+                normalizeTerm(alias),
+                String(canonical).trim()
+            ])
+        );
+        const FOOD_PHRASES = new Set([
+            ...FOOD_LEXICON.foods.map(normalizeTerm),
+            ...Object.keys(FOOD_LEXICON.aliases || {}).map(normalizeTerm)
+        ]);
         const BLOCKED_PHRASES = new Set(FOOD_LEXICON.nonFood.map(normalizeTerm));
 
-        function containsPhrase(normalized, phraseSet) {
+        function longestPhraseMatch(normalized, phraseSet) {
             const tokens = normalized.split(' ').filter(Boolean);
-            for (let size = 1; size <= 4; size += 1) {
+            let longest = 0;
+            for (let size = 1; size <= 6; size += 1) {
                 for (let i = 0; i + size <= tokens.length; i += 1) {
-                    if (phraseSet.has(tokens.slice(i, i + size).join(' '))) return true;
+                    if (phraseSet.has(tokens.slice(i, i + size).join(' '))) {
+                        longest = Math.max(longest, size);
+                    }
                 }
             }
-            return false;
+            return longest;
         }
 
         function classifyIngredient(name) {
             const normalized = normalizeTerm(name);
             if (!normalized) return 'empty';
-            if (containsPhrase(normalized, BLOCKED_PHRASES)) return 'blocked';
-            if (containsPhrase(normalized, FOOD_PHRASES)) return 'food';
-            return 'unknown';
+            const foodLength = longestPhraseMatch(normalized, FOOD_PHRASES);
+            const blockedLength = longestPhraseMatch(normalized, BLOCKED_PHRASES);
+            if (foodLength === 0 && blockedLength === 0) return 'unknown';
+            return foodLength > blockedLength ? 'food' : 'blocked';
+        }
+
+        function canonicalIngredientName(name) {
+            const normalized = normalizeTerm(name);
+            if (!normalized) return String(name || '').trim();
+            return ALIAS_MAP.get(normalized) || String(name || '').trim();
         }
 
         function ingredientNameMatches(a, b) {
@@ -592,6 +680,7 @@
             const modal = document.getElementById(id);
             if (!modal) return;
             modal.classList.add('hidden');
+            if (modal.id === 'rename-modal') renameTargetItem = null;
             if (activeModal === modal) activeModal = null;
             setBackgroundInert(false);
             if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
@@ -659,7 +748,7 @@
                 const scan = pendingScan;
                 pendingScan = null;
                 document.getElementById('scan-overlay')?.classList.remove('hidden');
-                analyzeFoodImageWithGemini(scan.base64Data, scan.mimeType);
+                analyzeFoodImageWithGemini(scan.base64Data, scan.mimeType, scan);
             }
         }
 
@@ -821,6 +910,246 @@
             return true;
         }
 
+        function createAbortError() {
+            const error = new Error('Scan dibatalkan');
+            error.name = 'AbortError';
+            error.cancelled = true;
+            return error;
+        }
+
+        function sleepWithSignal(ms, signal) {
+            return new Promise((resolve, reject) => {
+                if (signal?.aborted) {
+                    reject(createAbortError());
+                    return;
+                }
+                const timer = setTimeout(() => {
+                    signal?.removeEventListener('abort', onAbort);
+                    resolve();
+                }, ms);
+                function onAbort() {
+                    clearTimeout(timer);
+                    reject(createAbortError());
+                }
+                signal?.addEventListener('abort', onAbort, { once: true });
+            });
+        }
+
+        function updateScanPhotoCount() {
+            const el = document.getElementById('scan-photo-count');
+            if (!el) return;
+            el.textContent = scanPhotoCount > 0 ? `${scanPhotoCount} foto` : '';
+        }
+
+        function startScanTimer() {
+            const el = document.getElementById('scan-elapsed');
+            const startedAt = Date.now();
+            if (el) el.textContent = '0 dtk';
+            stopScanTimer();
+            scanTimerId = setInterval(() => {
+                if (!el) return;
+                el.textContent = `${Math.floor((Date.now() - startedAt) / 1000)} dtk`;
+            }, 250);
+        }
+
+        function stopScanTimer() {
+            if (scanTimerId) clearInterval(scanTimerId);
+            scanTimerId = null;
+        }
+
+        function showScanError(message) {
+            hideQualityWarning();
+            const box = document.getElementById('scan-error');
+            const text = document.getElementById('scan-error-text');
+            if (text) text.textContent = message;
+            box?.classList.remove('hidden');
+        }
+
+        function hideScanError() {
+            document.getElementById('scan-error')?.classList.add('hidden');
+        }
+
+        function showQualityWarning(issues) {
+            hideScanError();
+            const box = document.getElementById('scan-quality');
+            const text = document.getElementById('scan-quality-text');
+            if (text) text.textContent = issues.slice(0, 2).join(' ');
+            box?.classList.remove('hidden');
+        }
+
+        function hideQualityWarning() {
+            document.getElementById('scan-quality')?.classList.add('hidden');
+        }
+
+        function proceedScanAnyway() {
+            if (!lastScanRequest) {
+                showToast('Tidak ada foto untuk dilanjutkan.', 'warning');
+                return;
+            }
+            hideQualityWarning();
+            analyzeFoodImageWithGemini(lastScanRequest.base64Data, lastScanRequest.mimeType, lastScanRequest);
+        }
+
+        function createScanRequest(base64Data, mimeType, dataUrl) {
+            return {
+                base64Data,
+                mimeType,
+                dataUrl,
+                counted: false,
+                qualityChecked: false,
+                quality: null
+            };
+        }
+
+        function inspectImageQuality(dataUrl) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const sourceW = img.naturalWidth || img.width;
+                    const sourceH = img.naturalHeight || img.height;
+                    const maxSide = 320;
+                    let w = sourceW;
+                    let h = sourceH;
+
+                    if (w > maxSide || h > maxSide) {
+                        if (w > h) {
+                            h = Math.round((h * maxSide) / w);
+                            w = maxSide;
+                        } else {
+                            w = Math.round((w * maxSide) / h);
+                            h = maxSide;
+                        }
+                    }
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, w);
+                    canvas.height = Math.max(1, h);
+                    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                    if (!ctx) {
+                        resolve({ ok: true, issues: [], metrics: null });
+                        return;
+                    }
+
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    const gray = new Float32Array(canvas.width * canvas.height);
+                    let sum = 0;
+                    let dark = 0;
+                    let bright = 0;
+
+                    for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+                        const value = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+                        gray[p] = value;
+                        sum += value;
+                        if (value < 45) dark += 1;
+                        if (value > 245) bright += 1;
+                    }
+
+                    const total = canvas.width * canvas.height;
+                    const avg = sum / total;
+                    const darkRatio = dark / total;
+                    const brightRatio = bright / total;
+                    let lapSum = 0;
+                    let lapSqSum = 0;
+                    let lapCount = 0;
+
+                    for (let y = 1; y < canvas.height - 1; y++) {
+                        for (let x = 1; x < canvas.width - 1; x++) {
+                            const idx = y * canvas.width + x;
+                            const lap = 4 * gray[idx] - gray[idx - 1] - gray[idx + 1] - gray[idx - canvas.width] - gray[idx + canvas.width];
+                            lapSum += lap;
+                            lapSqSum += lap * lap;
+                            lapCount += 1;
+                        }
+                    }
+
+                    const lapMean = lapCount ? lapSum / lapCount : 0;
+                    const lapVariance = lapCount ? (lapSqSum / lapCount) - (lapMean * lapMean) : 0;
+                    const issues = [];
+
+                    if (Math.min(sourceW, sourceH) < 480) {
+                        issues.push('Terlalu kecil. Gunakan kamera utama.');
+                    }
+                    if (avg < 55 || darkRatio > 0.45) {
+                        issues.push('Terlalu gelap. Nyalakan lampu atau dekatkan ke jendela.');
+                    } else if (brightRatio > 0.35) {
+                        issues.push('Terlalu terang. Hindari lampu langsung.');
+                    }
+                    if (lapVariance < 35) {
+                        issues.push('Kurang tajam. Tahan kamera dan ketuk objek untuk fokus.');
+                    }
+
+                    resolve({
+                        ok: issues.length === 0,
+                        issues,
+                        metrics: { width: sourceW, height: sourceH, avg, darkRatio, brightRatio, lapVariance }
+                    });
+                };
+                img.onerror = () => resolve({ ok: true, issues: [], metrics: null });
+                img.src = dataUrl;
+            });
+        }
+
+        function cancelScan(options = {}) {
+            const silent = options.silent === true;
+            if (activeScanController) {
+                activeScanController.abort();
+                activeScanController = null;
+            }
+            scanRequestId += 1;
+            stopScanTimer();
+            document.getElementById('scan-overlay')?.classList.add('hidden');
+            document.getElementById('ingredients-list')?.setAttribute('aria-busy', 'false');
+            if (!silent) {
+                showToast('Scan dibatalkan.', 'info');
+                announce('Scan dibatalkan.');
+            }
+        }
+
+        function retryScan() {
+            if (!lastScanRequest) {
+                showToast('Tidak ada foto untuk diulang.', 'warning');
+                return;
+            }
+            hideScanError();
+            document.getElementById('scan-overlay')?.classList.remove('hidden');
+            analyzeFoodImageWithGemini(lastScanRequest.base64Data, lastScanRequest.mimeType, lastScanRequest);
+        }
+
+        function mergeScannedItems(items) {
+            const rank = { HIGH: 1, MEDIUM: 2, SAFE: 3 };
+            let added = 0;
+            let merged = 0;
+
+            items.forEach((item) => {
+                const existing = detectedIngredients.find((entry) => normalizeTerm(entry.name) === normalizeTerm(item.name));
+                if (!existing) {
+                    detectedIngredients.push(item);
+                    added += 1;
+                    return;
+                }
+
+                merged += 1;
+                if ((rank[item.priority] || 2) < (rank[existing.priority] || 2)) {
+                    existing.priority = item.priority;
+                    existing.shelfLife = item.shelfLife;
+                    existing.donationEligible = false;
+                }
+                existing.verified = existing.verified || item.verified;
+                if (Number.isFinite(item.confidence)) {
+                    existing.confidence = Math.max(Number(existing.confidence) || 0, item.confidence);
+                }
+                if (['Manual', 'Terdeteksi dari foto'].includes(existing.visualNote)) {
+                    existing.visualNote = item.visualNote;
+                }
+                existing.weightKg = Math.max(Number(existing.weightKg) || 0, Number(item.weightKg) || 0) || 0.25;
+                existing.priceIdr = Math.max(Number(existing.priceIdr) || 0, Number(item.priceIdr) || 0) || 6000;
+                existing.donationEligible = Boolean(existing.donationEligible || (item.donationEligible && existing.priority === 'SAFE'));
+            });
+
+            return { added, merged };
+        }
+
         function triggerPhotoUpload() {
             if (!checkPrivacyConsent()) return;
             const fileInput = document.getElementById('food-image-input');
@@ -877,7 +1206,14 @@
             if (videoEl) videoEl.srcObject = null;
             document.getElementById('live-camera-wrapper').classList.add('hidden');
             if (showPlaceholder) {
-                document.getElementById('upload-placeholder').classList.remove('hidden');
+                const placeholder = document.getElementById('upload-placeholder');
+                const previewWrapper = document.getElementById('image-preview-wrapper');
+                if (lastPreviewDataUrl && previewWrapper) {
+                    previewWrapper.classList.remove('hidden');
+                    placeholder?.classList.add('hidden');
+                } else {
+                    placeholder?.classList.remove('hidden');
+                }
             }
         }
 
@@ -889,8 +1225,8 @@
                 return;
             }
 
-            // Resize maksimal 1024px agar payload ringan & cepat dideteksi Vision API
-            const maxDim = 1024;
+            // Resize maksimal 1280px agar detail kecil tetap terbaca tanpa payload berlebihan
+            const maxDim = 1280;
             let targetW = videoEl.videoWidth;
             let targetH = videoEl.videoHeight;
             if (targetW > maxDim || targetH > maxDim) {
@@ -908,27 +1244,37 @@
             const ctx = canvasEl.getContext('2d');
             ctx.drawImage(videoEl, 0, 0, targetW, targetH);
 
-            const base64Full = canvasEl.toDataURL('image/jpeg', 0.82);
+            const base64Full = canvasEl.toDataURL('image/jpeg', 0.85);
             const base64Data = base64Full.split(',')[1];
 
             stopLiveCamera(false);
+            lastPreviewDataUrl = base64Full;
+            hideScanError();
+            hideQualityWarning();
             document.getElementById('image-preview').src = base64Full;
             document.getElementById('image-preview-wrapper').classList.remove('hidden');
             document.getElementById('scan-overlay').classList.remove('hidden');
 
-            await analyzeFoodImageWithGemini(base64Data, 'image/jpeg');
+            const request = createScanRequest(base64Data, 'image/jpeg', base64Full);
+            await analyzeFoodImageWithGemini(request.base64Data, request.mimeType, request);
         }
 
         function resetScanner() {
+            cancelScan({ silent: true });
             stopLiveCamera(false);
+            lastPreviewDataUrl = '';
+            lastScanRequest = null;
+            hideScanError();
+            hideQualityWarning();
             document.getElementById('food-image-input').value = '';
+            document.getElementById('image-preview').src = '';
             document.getElementById('upload-placeholder').classList.remove('hidden');
             document.getElementById('image-preview-wrapper').classList.add('hidden');
             document.getElementById('scan-overlay').classList.add('hidden');
         }
 
         // Kompresi otomatis gambar unggahan (foto kamera HP sering > 4MB sehingga ditolak API)
-        function compressImageDataUrl(dataUrl, maxDim = 1024, quality = 0.82) {
+        function compressImageDataUrl(dataUrl, maxDim = 1280, quality = 0.85) {
             return new Promise((resolve) => {
                 const img = new Image();
                 img.onload = () => {
@@ -962,28 +1308,63 @@
 
             const reader = new FileReader();
             reader.onload = async function(e) {
-                const compressedDataUrl = await compressImageDataUrl(e.target.result, 1024, 0.82);
+                const compressedDataUrl = await compressImageDataUrl(e.target.result, 1280, 0.85);
                 const base64Data = compressedDataUrl.split(',')[1];
 
                 stopLiveCamera(false);
+                lastPreviewDataUrl = compressedDataUrl;
+                hideScanError();
+                hideQualityWarning();
                 document.getElementById('upload-placeholder').classList.add('hidden');
                 document.getElementById('image-preview-wrapper').classList.remove('hidden');
                 document.getElementById('image-preview').src = compressedDataUrl;
                 document.getElementById('scan-overlay').classList.remove('hidden');
 
-                await analyzeFoodImageWithGemini(base64Data, 'image/jpeg');
+                const request = createScanRequest(base64Data, 'image/jpeg', compressedDataUrl);
+                await analyzeFoodImageWithGemini(request.base64Data, request.mimeType, request);
             };
             reader.readAsDataURL(file);
         }
 
-        async function analyzeFoodImageWithGemini(base64Data, mimeType) {
+        async function analyzeFoodImageWithGemini(base64Data, mimeType, photo = null) {
+            lastScanRequest = photo || createScanRequest(base64Data, mimeType, null);
+            const request = lastScanRequest;
+            hideScanError();
+            hideQualityWarning();
+
+            if (!request.qualityChecked && request.dataUrl) {
+                const quality = await inspectImageQuality(request.dataUrl);
+                if (lastScanRequest !== request) return;
+                request.qualityChecked = true;
+                request.quality = quality;
+                if (!quality.ok) {
+                    document.getElementById('scan-overlay')?.classList.add('hidden');
+                    showQualityWarning(quality.issues);
+                    announce(quality.issues.slice(0, 2).join(' '));
+                    return;
+                }
+            }
+
             if (!hasApiKey()) {
-                pendingScan = { base64Data, mimeType };
+                pendingScan = lastScanRequest;
                 document.getElementById('scan-overlay')?.classList.add('hidden');
                 openKeyModal();
                 showToast('API key belum diisi.', 'warning');
                 return;
             }
+
+            pendingScan = null;
+            if (activeScanController) {
+                activeScanController.abort();
+                activeScanController = null;
+            }
+            const requestId = ++scanRequestId;
+            const controller = new AbortController();
+            activeScanController = controller;
+
+            startScanTimer();
+            document.getElementById('scan-overlay')?.classList.remove('hidden');
+            announce('Memindai foto...');
 
             const prompt = `Kamu adalah sistem Computer Vision RESCOOKER AI untuk mengenali bahan pangan dapur Indonesia (sayuran, buah, tahu, tempe, telur, daging, ikan, bumbu, lauk matang, maupun makanan kemasan).
 Tugas: Identifikasi SEMUA bahan makanan atau minuman yang terlihat pada gambar ini. Jika gambar agak buram atau pencahayaan redup, tetap berikan estimasi terbaik berdasarkan bentuk dan warna.
@@ -993,6 +1374,7 @@ Kembalikan HANYA JSON array dengan properti:
 - priority: pilih salah satu "HIGH" (mulai layu/bercak/harus dimasak < 24 jam), "MEDIUM" (cukup segar, tahan 1-3 hari), atau "SAFE" (segar utuh atau kemasan tersegel baik > 3 hari)
 - shelfLife: estimasi sisa masa simpan (contoh: "< 24 jam", "2-3 hari", "5-7 hari")
 - visualNote: catatan kondisi visual singkat
+- confidence: keyakinan model 0 sampai 1. Gunakan nilai di bawah 0.6 jika ragu.
 - weightKg: estimasi berat dalam kg (angka desimal, misal 0.25)
 - priceIdr: estimasi harga dalam Rupiah (angka, misal 6000)
 - donationEligible: true HANYA jika priority adalah "SAFE" dan masih utuh/tersegel, selain itu false.`;
@@ -1017,11 +1399,12 @@ Kembalikan HANYA JSON array dengan properti:
                                 priority: { type: "STRING", enum: ["HIGH", "MEDIUM", "SAFE"] },
                                 shelfLife: { type: "STRING" },
                                 visualNote: { type: "STRING" },
+                                confidence: { type: "NUMBER" },
                                 weightKg: { type: "NUMBER" },
                                 priceIdr: { type: "NUMBER" },
                                 donationEligible: { type: "BOOLEAN" }
                             },
-                            required: ["name", "priority", "shelfLife", "visualNote", "weightKg", "priceIdr", "donationEligible"]
+                            required: ["name", "priority", "shelfLife", "visualNote", "confidence", "weightKg", "priceIdr", "donationEligible"]
                         }
                     }
                 }
@@ -1029,7 +1412,7 @@ Kembalikan HANYA JSON array dengan properti:
 
             document.getElementById('ingredients-list')?.setAttribute('aria-busy', 'true');
             try {
-                const result = await fetchGeminiWithRetry(payload);
+                const result = await fetchGeminiWithRetry(payload, 2, controller.signal);
                 const candidate = result?.candidates?.[0];
                 const parts = candidate?.content?.parts || [];
                 const textPart = parts.find(p => typeof p.text === 'string');
@@ -1043,13 +1426,20 @@ Kembalikan HANYA JSON array dengan properti:
                 const parsed = JSON.parse(cleanedJson);
                 const parsedItems = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.items) ? parsed.items : []);
 
+                if (!lastScanRequest.counted) {
+                    lastScanRequest.counted = true;
+                    scanPhotoCount += 1;
+                    updateScanPhotoCount();
+                }
+
                 if (parsedItems.length > 0) {
                     let ignoredCount = 0;
                     const accepted = [];
 
                     parsedItems.forEach(item => {
-                        const name = String(item?.name || '').trim();
-                        if (!name) return;
+                        const rawName = String(item?.name || '').trim();
+                        if (!rawName) return;
+                        const name = canonicalIngredientName(rawName);
 
                         const verdict = classifyIngredient(name);
                         if (verdict === 'blocked') {
@@ -1058,11 +1448,18 @@ Kembalikan HANYA JSON array dengan properti:
                         }
 
                         const validPriority = ['HIGH', 'MEDIUM', 'SAFE'].includes(item.priority) ? item.priority : 'MEDIUM';
+                        const hasConfidence = item.confidence !== null && item.confidence !== undefined && item.confidence !== '';
+                        const rawConfidence = hasConfidence ? Number(item.confidence) : NaN;
+                        let confidence = Number.isFinite(rawConfidence) ? rawConfidence : null;
+                        if (confidence !== null && confidence > 1 && confidence <= 100) confidence /= 100;
+                        confidence = confidence === null ? null : Math.min(1, Math.max(0, confidence));
                         accepted.push({
                             name,
                             priority: validPriority,
                             shelfLife: item.shelfLife || '1-2 Hari',
                             visualNote: item.visualNote || 'Terdeteksi dari foto',
+                            confidence,
+                            source: 'vision',
                             weightKg: Number(item.weightKg) || 0.25,
                             priceIdr: Number(item.priceIdr) || 6000,
                             donationEligible: Boolean(item.donationEligible && validPriority === 'SAFE'),
@@ -1070,46 +1467,77 @@ Kembalikan HANYA JSON array dengan properti:
                         });
                     });
 
-                    detectedIngredients = accepted;
+                    const { added, merged } = mergeScannedItems(accepted);
                     sortAndRenderIngredients();
 
                     if (accepted.length === 0) {
-                        showToast(ignoredCount > 0 ? 'Bukan bahan pangan.' : 'Tidak ada bahan.', 'warning');
+                        const message = ignoredCount > 0
+                            ? 'Bukan bahan pangan.'
+                            : (detectedIngredients.length > 0 ? 'Tidak ada bahan baru.' : 'Tidak ada bahan terlihat.');
+                        showToast(message, 'warning');
+                        announce(message);
                     } else {
-                        const reviewCount = accepted.filter(i => !i.verified).length;
+                        const reviewCount = detectedIngredients.filter(i => !i.verified).length;
                         const ignoredNote = ignoredCount > 0 ? ` ${ignoredCount} diabaikan.` : '';
-                        showToast(`${accepted.length} bahan.${ignoredNote}`, 'success');
-                        speakText(`Ditemukan ${accepted.length} bahan.${reviewCount > 0 ? ` ${reviewCount} perlu dicek.` : ''} Prioritas: ${accepted[0].name}.`);
+                        const summaryParts = [];
+                        if (added > 0) summaryParts.push(`${added} bahan baru`);
+                        if (merged > 0) summaryParts.push(`${merged} digabung`);
+                        const summary = `${summaryParts.join(', ')}.${ignoredNote}`;
+                        showToast(summary, 'success');
+                        announce(summary);
+                        speakText(`${summaryParts.join(', ')}.${reviewCount > 0 ? ` ${reviewCount} perlu dicek.` : ''} Prioritas: ${detectedIngredients[0].name}.`);
                     }
                 } else {
-                    showToast('Tidak ada bahan terlihat.', 'warning');
+                    const message = detectedIngredients.length > 0 ? 'Tidak ada bahan baru.' : 'Tidak ada bahan terlihat.';
+                    showToast(message, 'warning');
+                    announce(message);
                 }
             } catch (err) {
+                if (err?.cancelled) return;
                 console.error('Vision detection error:', err);
+                let message = 'Gagal memindai. Coba lagi.';
                 if (isGeminiAuthError(err)) {
+                    pendingScan = lastScanRequest;
                     openKeyModal();
-                    showToast('API key ditolak.', 'warning');
+                    message = 'API key ditolak.';
                 } else if (err?.message?.includes('timeout')) {
-                    showToast('Timeout. Coba lagi.', 'warning');
-                } else {
-                    showToast('Gagal memindai. Coba lagi.', 'warning');
+                    message = 'Timeout. Coba lagi.';
+                } else if (err instanceof TypeError) {
+                    message = 'Koneksi gagal. Coba lagi.';
                 }
+                showToast(message, 'warning');
+                announce(message);
+                showScanError(message);
             } finally {
-                document.getElementById('scan-overlay').classList.add('hidden');
-                document.getElementById('ingredients-list')?.setAttribute('aria-busy', 'false');
+                if (requestId === scanRequestId) {
+                    stopScanTimer();
+                    document.getElementById('scan-overlay').classList.add('hidden');
+                    document.getElementById('ingredients-list')?.setAttribute('aria-busy', 'false');
+                    if (activeScanController === controller) activeScanController = null;
+                }
             }
+        }
+
+        function focusManualIngredientInput() {
+            const input = document.getElementById('manual-item-input');
+            if (!input) return;
+            input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            input.focus({ preventScroll: true });
+            input.select();
+            announce('Ketik bahan yang terlewat.');
         }
 
         function addManualItem() {
             const input = document.getElementById('manual-item-input');
-            const val = input.value.trim();
-            if (!val) return;
+            const rawVal = input.value.trim();
+            if (!rawVal) return;
 
-            if (val.length > 60) {
+            if (rawVal.length > 60) {
                 showToast('Nama terlalu panjang.', 'warning');
                 return;
             }
 
+            const val = canonicalIngredientName(rawVal);
             const verdict = classifyIngredient(val);
             if (verdict !== 'food') {
                 showToast(verdict === 'blocked'
@@ -1127,6 +1555,8 @@ Kembalikan HANYA JSON array dengan properti:
                 priority: isUrgent ? "HIGH" : (isPackaged ? "SAFE" : "MEDIUM"),
                 shelfLife: isUrgent ? "< 24 Jam" : (isPackaged ? "> 14 Hari" : "2-3 Hari"),
                 visualNote: isUrgent ? "Perlu segera diolah" : "Manual",
+                confidence: null,
+                source: 'manual',
                 weightKg: 0.25,
                 priceIdr: 7000,
                 donationEligible: isPackaged && !isUrgent,
@@ -1206,12 +1636,89 @@ Kembalikan HANYA JSON array dengan properti:
             showToast(`"${item.name}" ditandai.`, 'success');
         }
 
+        function openRenameModal(index) {
+            const item = detectedIngredients[index];
+            if (!item) return;
+            renameTargetItem = item;
+            const input = document.getElementById('rename-input');
+            const error = document.getElementById('rename-error');
+            if (input) {
+                input.value = item.name;
+                error?.classList.add('hidden');
+            }
+            openModal('rename-modal');
+            input?.focus();
+            input?.select();
+        }
+
+        function closeRenameModal() {
+            renameTargetItem = null;
+            closeModal('rename-modal');
+        }
+
+        function showRenameError(message) {
+            const error = document.getElementById('rename-error');
+            if (!error) return;
+            error.textContent = message;
+            error.classList.remove('hidden');
+            document.getElementById('rename-input')?.focus();
+        }
+
+        function saveIngredientRename() {
+            const item = renameTargetItem;
+            if (!item) {
+                closeRenameModal();
+                return;
+            }
+
+            const input = document.getElementById('rename-input');
+            const rawNextName = (input?.value || '').trim().replace(/\s+/g, ' ');
+            if (!rawNextName) {
+                showRenameError('Nama kosong.');
+                return;
+            }
+            if (rawNextName.length > 60) {
+                showRenameError('Nama terlalu panjang.');
+                return;
+            }
+
+            const nextName = canonicalIngredientName(rawNextName);
+            if (normalizeTerm(nextName) === normalizeTerm(item.name)) {
+                closeRenameModal();
+                return;
+            }
+
+            const verdict = classifyIngredient(nextName);
+            if (verdict === 'blocked') {
+                showRenameError('Bukan bahan pangan.');
+                return;
+            }
+
+            const duplicate = detectedIngredients.some((entry) => (
+                entry !== item && normalizeTerm(entry.name) === normalizeTerm(nextName)
+            ));
+            if (duplicate) {
+                showRenameError('Bahan ini sudah ada.');
+                return;
+            }
+
+            item.name = nextName;
+            item.verified = verdict === 'food';
+            item.confidence = null;
+            item.source = 'renamed';
+            sortAndRenderIngredients();
+            closeRenameModal();
+            showToast(`Nama diubah menjadi "${nextName}".`, 'success');
+            announce(`${nextName} disimpan.`);
+        }
+
         function speakIngredient(index) {
             const item = detectedIngredients[index];
             if (!item) return;
             const priorityLabel = item.priority === 'HIGH' ? 'Prioritas tinggi' : item.priority === 'SAFE' ? 'Aman' : 'Prioritas sedang';
             const reviewLabel = item.verified ? '' : ' Perlu dicek sebagai bahan pangan.';
-            speakText(`${item.name}. ${priorityLabel}. Sisa simpan ${item.shelfLife}. ${item.visualNote}${reviewLabel}`);
+            const confidenceLabel = Number.isFinite(item.confidence) ? ` Keyakinan ${Math.round(item.confidence * 100)} persen.` : '';
+            speakText(`${item.name}. ${priorityLabel}. Sisa simpan ${item.shelfLife}. ${item.visualNote}${confidenceLabel}${reviewLabel}`);
         }
 
         function sortAndRenderIngredients() {
@@ -1258,6 +1765,13 @@ Kembalikan HANYA JSON array dengan properti:
 
             container.innerHTML = detectedIngredients.map((item, idx) => {
                 const cfg = badgeConfig[item.priority] || badgeConfig.MEDIUM;
+                const confidencePct = Number.isFinite(item.confidence) ? Math.round(item.confidence * 100) : null;
+                const confidenceText = confidencePct === null
+                    ? (item.source === 'renamed' ? 'Nama diubah' : item.source === 'vision' ? 'Tanpa skor' : '')
+                    : `${confidencePct}% yakin`;
+                const confidenceClass = confidencePct !== null && confidencePct < 60
+                    ? 'text-amber-700 font-bold'
+                    : 'text-pantry-muted';
                 return `
                     <div class="p-4 rounded-xl border ${cfg.card} flex items-start justify-between gap-3 transition">
                         <div class="space-y-1">
@@ -1266,6 +1780,7 @@ Kembalikan HANYA JSON array dengan properti:
                                 <span class="text-xs font-semibold text-pantry-muted inline-flex items-center gap-1">
                                     <i class="${cfg.icon}"></i> ${escapeHtml(item.shelfLife)}
                                 </span>
+                                ${confidenceText ? `<span class="text-[11px] font-mono ${confidenceClass}" title="Keyakinan model">${confidenceText}</span>` : ''}
                             </div>
                             <h3 class="font-bold text-base text-pantry-ink">${escapeHtml(item.name)}</h3>
                             <p class="text-xs text-pantry-muted">${escapeHtml(item.visualNote)}</p>
@@ -1280,6 +1795,9 @@ Kembalikan HANYA JSON array dengan properti:
                         <div class="flex items-center gap-1.5 shrink-0">
                             <button onclick="speakIngredient(${idx})" aria-label="Bacakan detail ${escapeHtml(item.name)}" class="p-2 rounded-lg bg-pantry-card hover:bg-pantry-sand text-pantry-ink border border-pantry-line" title="Bacakan">
                                 <i class="ph ph-speaker-high"></i>
+                            </button>
+                            <button onclick="openRenameModal(${idx})" aria-label="Ubah nama ${escapeHtml(item.name)}" class="p-2 rounded-lg bg-pantry-card hover:bg-pantry-sand text-pantry-ink border border-pantry-line" title="Ubah nama">
+                                <i class="ph ph-pencil-simple"></i>
                             </button>
                             <button onclick="removeIngredient(${idx})" aria-label="Hapus ${escapeHtml(item.name)}" class="p-2 rounded-lg bg-pantry-card hover:bg-rose-100 text-pantry-muted hover:text-pantry-terracottaDark border border-pantry-line" title="Hapus">
                                 <i class="ph ph-trash"></i>
@@ -1847,7 +2365,7 @@ Kembalikan JSON array berisi objek dengan properti:
             return err?.status === 400 || err?.status === 401 || err?.status === 403;
         }
 
-        async function fetchGeminiWithRetry(payload, maxRetries = 2) {
+        async function fetchGeminiWithRetry(payload, maxRetries = 2, externalSignal = null) {
             const apiKey = getApiKey();
             if (!apiKey) throw new Error('MISSING_API_KEY');
 
@@ -1855,8 +2373,12 @@ Kembalikan JSON array berisi objek dengan properti:
             let delay = 1000;
 
             for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                if (externalSignal?.aborted) throw createAbortError();
+
                 const controller = new AbortController();
                 const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+                const onExternalAbort = () => controller.abort();
+                externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
                 let response;
 
                 try {
@@ -1867,18 +2389,31 @@ Kembalikan JSON array berisi objek dengan properti:
                         signal: controller.signal
                     });
                 } catch (networkErr) {
+                    if (externalSignal?.aborted) throw createAbortError();
                     const isTimeout = networkErr?.name === 'AbortError';
                     if (attempt === maxRetries) {
                         throw isTimeout ? new Error('Permintaan Gemini timeout') : networkErr;
                     }
-                    await new Promise(res => setTimeout(res, delay));
+                    await sleepWithSignal(delay, externalSignal);
                     delay *= 2;
                     continue;
                 } finally {
                     clearTimeout(timeoutId);
+                    externalSignal?.removeEventListener('abort', onExternalAbort);
                 }
 
-                if (response.ok) return await response.json();
+                if (externalSignal?.aborted) throw createAbortError();
+
+                if (response.ok) {
+                    try {
+                        const data = await response.json();
+                        if (externalSignal?.aborted) throw createAbortError();
+                        return data;
+                    } catch (parseErr) {
+                        if (externalSignal?.aborted) throw createAbortError();
+                        throw parseErr;
+                    }
+                }
 
                 const retryable = response.status === 429 || response.status >= 500;
                 if (!retryable || attempt === maxRetries) {
@@ -1886,7 +2421,7 @@ Kembalikan JSON array berisi objek dengan properti:
                     error.status = response.status;
                     throw error;
                 }
-                await new Promise(res => setTimeout(res, delay));
+                await sleepWithSignal(delay, externalSignal);
                 delay *= 2;
             }
         }

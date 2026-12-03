@@ -14,6 +14,9 @@ function loadLexicon() {
   if (!lexicon || !Array.isArray(lexicon.foods) || !Array.isArray(lexicon.nonFood)) {
     throw new Error('Lexicon tidak valid: assets/food-lexicon.js');
   }
+  if (lexicon.aliases && typeof lexicon.aliases !== 'object') {
+    throw new Error('Lexicon aliases harus berupa object: assets/food-lexicon.js');
+  }
   return lexicon;
 }
 
@@ -24,27 +27,51 @@ function normalizeTerm(value) {
     .trim();
 }
 
-function containsPhrase(normalized, phraseSet) {
+function longestPhraseMatch(normalized, phraseSet) {
   const tokens = normalized.split(' ').filter(Boolean);
-  for (let size = 1; size <= 4; size += 1) {
+  let longest = 0;
+  for (let size = 1; size <= 6; size += 1) {
     for (let i = 0; i + size <= tokens.length; i += 1) {
-      if (phraseSet.has(tokens.slice(i, i + size).join(' '))) return true;
+      if (phraseSet.has(tokens.slice(i, i + size).join(' '))) {
+        longest = Math.max(longest, size);
+      }
     }
   }
-  return false;
+  return longest;
 }
 
 function createClassifier(lexicon) {
-  const foods = new Set(lexicon.foods.map(normalizeTerm));
+  const aliases = lexicon.aliases || {};
+  const foods = new Set([
+    ...lexicon.foods.map(normalizeTerm),
+    ...Object.keys(aliases).map(normalizeTerm)
+  ]);
   const blocked = new Set(lexicon.nonFood.map(normalizeTerm));
 
   return function classifyIngredient(name) {
     const normalized = normalizeTerm(name);
     if (!normalized) return 'empty';
-    if (containsPhrase(normalized, blocked)) return 'blocked';
-    if (containsPhrase(normalized, foods)) return 'food';
-    return 'unknown';
+    const foodLength = longestPhraseMatch(normalized, foods);
+    const blockedLength = longestPhraseMatch(normalized, blocked);
+    if (foodLength === 0 && blockedLength === 0) return 'unknown';
+    return foodLength > blockedLength ? 'food' : 'blocked';
   };
 }
 
-module.exports = { loadLexicon, normalizeTerm, containsPhrase, createClassifier };
+function canonicalize(name, lexicon) {
+  const normalized = normalizeTerm(name);
+  if (!normalized) return String(name ?? '').trim();
+  const aliases = lexicon.aliases || {};
+  for (const [alias, canonical] of Object.entries(aliases)) {
+    if (normalizeTerm(alias) === normalized) return String(canonical).trim();
+  }
+  return String(name ?? '').trim();
+}
+
+module.exports = {
+  loadLexicon,
+  normalizeTerm,
+  longestPhraseMatch,
+  createClassifier,
+  canonicalize
+};
