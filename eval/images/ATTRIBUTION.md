@@ -12,7 +12,7 @@ Foto starter untuk `eval/ground-truth.json`. Semua berasal dari Wikimedia Common
 | `telur.jpg` | [Chicken Egg without Eggshell 5859](https://commons.wikimedia.org/wiki/File:Chicken_Egg_without_Eggshell_5859.jpg) | CC BY 3.0 |
 | `pisang.jpg` | [Bananas on black background 02](https://commons.wikimedia.org/wiki/File:Bananas_on_black_background_02.jpg) | CC BY-SA 4.0 |
 | `bawang-putih.jpg` | [Garlic bulbs and cloves](https://commons.wikimedia.org/wiki/File:Garlic_bulbs_and_cloves.jpg) | CC BY-SA 4.0 |
-| `bawang-merah.jpg` | [Shallots](https://commons.wikimedia.org/wiki/File:Shallots.jpg) | CC BY-SA 3.0 |
+| `bawang-merah.jpg` | [Shallot](https://commons.wikimedia.org/wiki/File:Shallot.jpg) | CC BY-SA 4.0 |
 | `mixed-cutting-board.jpg` | [Onion and a group of vegetables on a cutting board](https://commons.wikimedia.org/wiki/File:Onion_and_a_group_of_vegetables_on_a_cutting_board.jpg) | CC0 |
 | `mixed-kitchen-vegetables.jpg` | [Woman prepares vegetables in kitchen with cutting board and knife during meal preparation](https://commons.wikimedia.org/wiki/File:Woman_prepares_vegetables_in_kitchen_with_cutting_board_and_knife_during_meal_preparation.jpg) | CC BY 2.0 |
 | `mixed-carrots-lettuce.jpg` | [11. place vegetables on cutting board](https://commons.wikimedia.org/wiki/File:11._place_vegetables_on_cutting_board.jpg) | CC0 |

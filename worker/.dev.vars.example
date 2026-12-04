@@ -1,0 +1,16 @@
+# TTS
+# TTS_PROVIDER=mock
+# TTS_PROVIDER=azure
+# AZURE_SPEECH_KEY=...
+# AZURE_SPEECH_REGION=southeastasia
+
+# Vision
+VISION_PROVIDER=inferhub
+INFERHUB_API_KEY=...
+INFERHUB_MODEL=zai/glm-4.6v
+# INFERHUB_BASE_URL=https://api.inferhub.dev/v1
+
+# Fallback vision tanpa InferHub:
+# VISION_PROVIDER=gemini
+# GEMINI_API_KEY=...
+# GEMINI_VISION_MODEL=gemini-3-flash-preview

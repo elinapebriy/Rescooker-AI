@@ -32,16 +32,24 @@ function safeRatio(numerator, denominator) {
   return denominator === 0 ? null : numerator / denominator;
 }
 
-function evaluateImage(image, detectedItems, classifyIngredient) {
+function evaluateImage(image, detectedItems, classifyIngredient, canonicalizeName = (name) => name) {
   const expected = toExpectedEntries(image.expected);
   const partial = Boolean(image.partial);
+  const seen = new Set();
   const items = (detectedItems || [])
     .map((item) => {
-      const name = String(item?.name || '').trim();
+      const rawName = String(item?.name || '').trim();
+      const name = String(canonicalizeName(rawName) || rawName).trim();
       const verdict = classifyIngredient(name);
       return { ...item, name, verdict };
     })
-    .filter((item) => item.name);
+    .filter((item) => {
+      if (!item.name) return false;
+      const key = normalizeTerm(item.name);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
 
   const blocked = items.filter((item) => item.verdict === 'blocked');
   const unknown = items.filter((item) => item.verdict === 'unknown');

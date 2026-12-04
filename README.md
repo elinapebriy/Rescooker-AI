@@ -1,6 +1,6 @@
 # Rescooker-AI
 
-Prototipe MVP RESCOOKER AI: web app responsif untuk memindai bahan pangan, mengurutkan prioritas kesegaran, lalu menawarkan resep penyelamat atau titik penyaluran.
+Web app untuk memindai bahan dapur, mengurutkan mana yang harus dimasak duluan, lalu menawarkan resep atau titik donasi. Satu file HTML, tanpa framework.
 
 ## Menjalankan
 
@@ -10,11 +10,24 @@ CSS sudah ter-commit, jadi tidak perlu build untuk demo:
 python -m http.server 8000
 ```
 
-Buka `http://localhost:8000`. Gunakan HTTP, bukan `file://`, agar kamera dan geolocation berjalan normal.
+Buka `http://localhost:8000`. Jangan pakai `file://`, kamera dan geolocation butuh HTTP.
 
-## API key
+## Konfigurasi AI
 
-Klik tombol **API Key** di header, lalu masukkan Gemini API key. Key disimpan di `sessionStorage` tab dan tidak ikut ter-commit. Ini konfigurasi demo lokal; untuk deployment publik, ganti dengan proxy server-side.
+Ada dua jalur AI: scan vision dan pembuatan resep.
+
+**Scan vision** bisa lewat Cloudflare Worker. Kalau Worker dikonfigurasi, browser tidak pegang API key sama sekali karena prompt dan schema ada di Worker.
+
+```js
+localStorage.setItem('rescooker.visionUrl', 'https://tts.domainmu.dev');
+location.reload();
+```
+
+Worker default memakai InferHub dengan model `zai/glm-4.6v`, fallback ke Gemini native.
+
+**Resep** juga bisa lewat Worker. Kalau Worker dikonfigurasi, browser tidak butuh API key untuk resep. Tanpa Worker, klik tombol API key di header dan masukkan Gemini API key untuk mode dev. Key disimpan di `sessionStorage`.
+
+Kalau tidak ada Worker, scan dan resep memakai API key langsung. Kalau Worker gagal di tengah jalan, app menampilkan error atau resep contoh dan tidak membuka modal API key.
 
 ## Build CSS
 
@@ -23,74 +36,93 @@ npm install
 npm run build:css
 ```
 
-- Sumber: `src/tailwind.css`
-- Konfigurasi: `tailwind.config.js`
-- Output: `assets/tailwind.css`
+Sumber: `src/tailwind.css`. Output: `assets/tailwind.css`. Konfigurasi: `tailwind.config.js`.
 
-Jalankan ulang `npm run build:css` setiap kali menambah class Tailwind baru di `index.html`.
+Jalankan ulang setiap kali menambah class Tailwind baru di `index.html`.
 
 ## Struktur
 
 | Path | Isi |
 |---|---|
-| `index.html` | Aplikasi (UI + logika) |
+| `index.html` | Aplikasi, UI plus logika |
 | `assets/tailwind.css` | Hasil build Tailwind |
-| `assets/phosphor/` | Ikon Phosphor lokal (regular, bold, fill) |
-| `assets/fonts/` | Font lokal (Poppins, Newsreader, JetBrains Mono) + `fonts.css` |
-| `assets/food-lexicon.js` | Daftar bahan pangan dan frasa non-pangan untuk validasi |
-| `eval/` | Harness eval prompt vision v1 vs v2 |
+| `assets/phosphor/` | Ikon Phosphor lokal |
+| `assets/fonts/` | Font Poppins, Newsreader, JetBrains Mono |
+| `assets/food-lexicon.js` | Kamus bahan dan daftar non-pangan |
+| `eval/` | Harness eval vision |
 | `scripts/audit-candidates.js` | Audit kandidat bahan dari resep dan TKPI |
+| `worker/` | Cloudflare Worker untuk TTS dan vision proxy |
 | `src/tailwind.css` | Sumber direktif Tailwind |
 | `tailwind.config.js` | Tema warna dan font |
 
 ## Eval vision
 
+Ground truth starter ada 15 foto dari Wikimedia Commons: 9 foto satu bahan, 3 foto campuran dengan ground truth parsial, dan 3 kontrol negatif. Atribusi ada di `eval/images/ATTRIBUTION.md`.
+
 ```bash
 npm run eval:selftest   # cek logika tanpa API
-npm run eval:dry        # validasi ground truth + resize
+npm run eval:dry        # validasi ground truth plus resize
 GEMINI_API_KEY=... npm run eval
-INFERHUB_API_KEY=... node eval/run.js --provider inferhub --model gemini-3.8-flash
+INFERHUB_API_KEY=... node eval/run.js --provider inferhub --model zai/glm-4.6v
 ```
 
-Detail format ground truth dan metrik ada di `eval/README.md`.
+Opsi lain ada di `node eval/run.js --help`. Detail ground truth dan metrik ada di `eval/README.md`.
 
 ## Audit kandidat bahan
 
-Script ini mengambil bahan dari dataset resep dan TKPI, lalu membandingkannya dengan kamus saat ini. Output dipakai untuk review manual, bukan untuk mengubah aplikasi otomatis.
+Script ini mengambil bahan dari dataset resep dan TKPI, lalu membandingkannya dengan kamus sekarang. Outputnya untuk review manual.
 
 ```bash
 npm run audit:candidates -- --limit 2000
 ```
 
-Output di `audit/`:
+Output di folder `audit/`:
 
-- `candidates.csv`: kandidat bahan, nama kanonis, frekuensi, status sekarang, dan usulan bahan terdekat.
-- `tkpi.csv`: nama TKPI beserta kategori dan status kamus.
-- `summary.json`: ringkasan jumlah resep, bahan, unknown, dan blocked.
+- `candidates.csv`: kandidat bahan, frekuensi, status kamus, dan usulan kanonis.
+- `tkpi.csv`: nama TKPI dan status kamus.
+- `summary.json`: ringkasan jumlah resep, unknown, dan blocked.
 
-Sumber lokal:
+Bisa pakai file lokal:
 
 ```bash
 node scripts/audit-candidates.js --recipes lokal.jsonl --tkpi lokal.json
-node scripts/audit-candidates.js --no-tkpi --limit 500
-node scripts/audit-candidates.js --limit 2000 --gaps-only
 ```
 
-Sumber default: `Sultannn/id_recipe` (MIT) dan TKPI 2020. Cek ulang lisensi TKPI sebelum redistribusi. Folder `audit/` diabaikan git.
+Sumber default `Sultannn/id_recipe` berlisensi MIT. TKPI 2020 dokumen pemerintah, cek lisensinya sebelum redistribusi. Folder `audit/` diabaikan git.
 
-## Catatan
+## Worker
 
-- Input manual divalidasi terhadap `assets/food-lexicon.js`; bahan non-pangan ditolak. Tambah entri jika ada bahan lokal yang belum dikenali.
-- Matching memakai aturan longest match: frasa makanan yang lebih panjang menang atas kata non-makanan yang lebih pendek. Contoh `sawi sendok` dan `kacang tanah` sekarang aman.
-- 146 bahan baru dan 79 alias ditambahkan dari audit resep, TKPI, umbi, dan bahan umum Indonesia.
-- Hasil foto yang tidak dikenali ditandai "Perlu dicek" dan tidak dipakai untuk resep, donasi, atau hitungan dampak sampai dikonfirmasi.
-- Foto bisa ditambah dari preview; hasil tiap foto digabung dan bahan dengan nama sama didedupe.
-- Scan bisa dibatalkan, dan error jaringan atau timeout punya tombol "Coba lagi" tanpa perlu memilih foto ulang.
-- Foto diproses maksimal 1280px. Foto yang terlalu gelap, terlalu terang, blur, atau terlalu kecil diberi peringatan sebelum dikirim, dengan opsi "Tetap lanjut".
-- Bahan hasil foto menampilkan keyakinan model. Nama bisa dikoreksi lewat tombol pensil.
-- Tombol "Tambah bahan" mengarahkan ke input manual untuk bahan yang terlewat dari foto.
-- Dampak dihitung hanya dari bahan yang dicentang di modal konfirmasi, bukan semua bahan di daftar.
-- Satu resep ditampilkan pada satu waktu; tombol "Resep lain" untuk berganti. Ringkasan dampak ada di bawah action deck.
-- Data food bank masih bertanda `verified: false`; konfirmasi nama, jam, dan syarat terima sebelum dipakai.
-- Angka berat, harga, dan emisi di ledger dampak adalah estimasi AI, bukan pengukuran.
-- Font, ikon, dan Tailwind sudah dilokalkan; tidak ada request ke CDN font/ikon.
+Worker menangani dua hal: TTS dan vision proxy. Endpoint:
+
+| Endpoint | Fungsi |
+|---|---|
+| `POST /api/vision` | Scan bahan, memakai InferHub atau Gemini |
+| `POST /api/recipe` | Generate resep dengan schema safety |
+| `GET /api/tts` | Text to speech dengan cache |
+| `GET /health` | Status provider |
+
+Menjalankan lokal:
+
+```bash
+cd worker
+cp .dev.vars.example .dev.vars
+npx wrangler dev --config wrangler.toml
+```
+
+Mode lokal memakai `TTS_PROVIDER=mock`, jadi TTS menghasilkan WAV hening. Vision lokal butuh `INFERHUB_API_KEY` di `.dev.vars`, atau pindah ke `VISION_PROVIDER=gemini` dengan Gemini key.
+
+Deploy dan secret ada di `worker/README.md`.
+
+## Catatan perilaku
+
+**Scan.** Foto diproses maksimal 1280px. Foto gelap, terang, blur, atau terlalu kecil diberi peringatan dengan opsi tetap lanjut. Bisa tambah beberapa foto, hasilnya digabung dan didedupe. Scan bisa dibatalkan, error punya tombol coba lagi tanpa pilih foto ulang.
+
+**Bahan.** Input manual divalidasi lewat `assets/food-lexicon.js`. Matching memakai longest match, jadi `sawi sendok` dan `kacang tanah` tidak tertelan kata non-pangan. Kamus berisi 454 bahan dan 84 alias; 146 bahan baru datang dari audit resep, TKPI, umbi, dan bahan umum Indonesia. Varian tomat dipetakan ke `Tomat`. Bahan yang tidak dikenali ditandai "Perlu dicek" dan tidak dipakai sampai dikonfirmasi. Nama bisa dikoreksi lewat tombol pensil, dan bahan hasil foto menampilkan confidence.
+
+**Dampak.** Angka berat, harga, dan CO₂ adalah estimasi AI. Dihitung hanya dari bahan yang dicentang di modal konfirmasi.
+
+**Donasi.** Data food bank masih `verified: false`. Konfirmasi dulu sebelum dipakai, dan jangan tampilkan sebagai donasi real-time.
+
+**Suara.** Panduan suara memilih voice `id-ID`. Kalau tidak ada, app berhenti dan memberi peringatan, bukan memakai voice default. Simbol seperti `< 24 jam` dan `Rp` dinormalisasi sebelum dibacakan. Dikte butuh `SpeechRecognition` bahasa Indonesia.
+
+**Aset.** Font, ikon, dan Tailwind lokal. Tidak ada request ke CDN font atau ikon.

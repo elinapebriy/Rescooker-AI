@@ -7,7 +7,7 @@ const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 
 const prompts = require('./prompts');
-const { loadLexicon, createClassifier } = require('./lib/lexicon');
+const { loadLexicon, createClassifier, canonicalize } = require('./lib/lexicon');
 const { evaluateImage, aggregate, expectedNames, toExpectedEntries, formatPercent } = require('./lib/metrics');
 const { generateContent, extractText, parseJsonText, MissingKeyError, AuthError } = require('./lib/gemini');
 const {
@@ -30,6 +30,8 @@ function parseArgs(argv) {
     model: null,
     maxDim: 1280,
     limit: null,
+    timeoutMs: 30000,
+    only: null,
     dryRun: false,
     verbose: false,
     help: false
@@ -68,6 +70,12 @@ function parseArgs(argv) {
       case '--limit':
         args.limit = Number(next());
         break;
+      case '--timeout-ms':
+        args.timeoutMs = Number(next());
+        break;
+      case '--only':
+        args.only = next();
+        break;
       case '--no-resize':
         args.maxDim = 0;
         break;
@@ -98,6 +106,9 @@ function parseArgs(argv) {
   if (args.limit !== null && (!Number.isInteger(args.limit) || args.limit < 1)) {
     throw new Error('--limit harus bilangan bulat >= 1');
   }
+  if (!Number.isFinite(args.timeoutMs) || args.timeoutMs < 1000) {
+    throw new Error('--timeout-ms harus angka >= 1000');
+  }
 
   return args;
 }
@@ -115,6 +126,8 @@ Options:
   --model <name>              default: dari ground-truth, lalu gemini-3-flash-preview
   --max-dim <px>              default: 1280 (0 = kirim file asli)
   --limit <n>                 proses n gambar pertama
+  --timeout-ms <n>            timeout per request (default: 30000)
+  --only <file,file>          proses hanya file tertentu
   --ground-truth <path>       default: eval/ground-truth.json
   --images <dir>              default: eval/images
   --out <dir>                 default: eval/results
@@ -227,7 +240,7 @@ function prepareImage(file, maxDim, tmpDir) {
   return { base64: buffer.toString('base64'), mimeType, bytes: buffer.length };
 }
 
-async function callProvider({ provider, apiKey, model, prompt, schema, imageBase64, mimeType }) {
+async function callProvider({ provider, apiKey, model, prompt, schema, imageBase64, mimeType, timeoutMs }) {
   if (provider === 'inferhub') {
     const { json, latencyMs } = await generateInferHub({
       apiKey,
@@ -235,7 +248,8 @@ async function callProvider({ provider, apiKey, model, prompt, schema, imageBase
       prompt,
       schema,
       imageBase64,
-      mimeType
+      mimeType,
+      timeoutMs
     });
     return {
       text: extractInferHubText(json),
@@ -272,8 +286,10 @@ async function runOne({
   apiKey,
   model,
   maxDim,
+  timeoutMs,
   tmpDir,
   classifier,
+  canonicalizeName,
   verbose
 }) {
   const prepared = prepareImage(image, maxDim, tmpDir);
@@ -284,13 +300,14 @@ async function runOne({
     prompt: promptDef.prompt,
     schema: promptDef.schema,
     imageBase64: prepared.base64,
-    mimeType: prepared.mimeType
+    mimeType: prepared.mimeType,
+    timeoutMs
   });
 
   const text = response.text;
   const parsed = parseJsonText(text);
   const items = promptDef.parse(parsed);
-  const evaluated = evaluateImage(entry, items, classifier);
+  const evaluated = evaluateImage(entry, items, classifier, canonicalizeName);
 
   return {
     ...evaluated,
@@ -451,7 +468,15 @@ async function main() {
   args.model = args.model || groundTruth.model || (args.provider === 'inferhub' ? 'gemini-3.8-flash' : 'gemini-3-flash-preview');
 
   const allEntries = groundTruth.images;
-  const entries = allEntries.slice(0, args.limit || undefined);
+  let entries = allEntries.slice(0, args.limit || undefined);
+  if (args.only) {
+    const wanted = new Set(args.only.split(',').map((file) => file.trim()));
+    entries = entries.filter((entry) => wanted.has(entry.file));
+    const missing = [...wanted].filter((file) => !entries.some((entry) => entry.file === file));
+    if (missing.length > 0) {
+      throw new Error(`File tidak ada di ground truth: ${missing.join(', ')}`);
+    }
+  }
   validateEntries(allEntries, args.images);
 
   console.log(`Provider: ${args.provider}`);
@@ -490,7 +515,9 @@ async function main() {
     throw new MissingKeyError('Set GEMINI_API_KEY=... lalu jalankan lagi.');
   }
 
-  const classifier = createClassifier(loadLexicon());
+  const lexicon = loadLexicon();
+  const classifier = createClassifier(lexicon);
+  const canonicalizeName = (name) => canonicalize(name, lexicon);
   const versions = args.prompt === 'both' ? ['v1', 'v2'] : [args.prompt];
   const results = Object.fromEntries(versions.map((version) => [version, []]));
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rescooker-eval-'));
@@ -509,8 +536,10 @@ async function main() {
             apiKey,
             model: args.model,
             maxDim: args.maxDim,
+            timeoutMs: args.timeoutMs,
             tmpDir,
             classifier,
+            canonicalizeName,
             verbose: args.verbose
           });
           results[version].push(result);

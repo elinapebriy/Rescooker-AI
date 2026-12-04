@@ -77,6 +77,24 @@ assert.strictEqual(canonicalize('bentul', lexicon), 'Kimpul');
 assert.strictEqual(canonicalize('ketela pohon', lexicon), 'Singkong');
 assert.strictEqual(canonicalize('ubi cilembu', lexicon), 'Ubi jalar');
 assert.strictEqual(canonicalize('keladi', lexicon), 'Talas');
+assert.strictEqual(canonicalize('tomat merah', lexicon), 'Tomat');
+assert.strictEqual(canonicalize('tomat cherry', lexicon), 'Tomat');
+assert.strictEqual(classifier('tomat merah'), 'food');
+
+const tomatoVariants = evaluateImage(
+  { file: 'tomato.jpg', expected: ['tomat'] },
+  [
+    { name: 'tomat merah' },
+    { name: 'tomat cherry' },
+    { name: 'tomat hijau' }
+  ],
+  classifier,
+  (name) => canonicalize(name, lexicon)
+);
+assert.strictEqual(tomatoVariants.detectedCount, 1);
+assert.strictEqual(tomatoVariants.matchedCount, 1);
+assert.strictEqual(tomatoVariants.extra.length, 0);
+assert.strictEqual(tomatoVariants.detected[0].name, 'Tomat');
 
 // Bahan umum Indonesia.
 assert.strictEqual(classifier('jengkol'), 'food');

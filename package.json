@@ -8,7 +8,8 @@
     "eval": "node eval/run.js",
     "eval:dry": "node eval/run.js --dry-run",
     "eval:selftest": "node eval/selftest.js",
-    "audit:candidates": "node scripts/audit-candidates.js"
+    "audit:candidates": "node scripts/audit-candidates.js",
+    "worker:test": "node --test worker/test/*.test.mjs"
   },
   "devDependencies": {
     "@phosphor-icons/web": "^2.1.2",

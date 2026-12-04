@@ -1,0 +1,24 @@
+name = "rescooker-tts"
+main = "src/index.mjs"
+compatibility_date = "2026-12-01"
+
+[vars]
+ALLOWED_ORIGIN = "https://elinapebriy.github.io,http://localhost:8765,http://127.0.0.1:8765"
+TTS_PROVIDER = "azure"
+TTS_VOICE = "id-ID-GadisNeural"
+ALLOWED_VOICES = "id-ID-GadisNeural"
+TTS_RATE = "0.95"
+MAX_CHARS = "300"
+GEMINI_VISION_MODEL = "gemini-3-flash-preview"
+GEMINI_RECIPE_MODEL = "gemini-3-flash-preview"
+MAX_IMAGE_CHARS = "8000000"
+VISION_PROVIDER = "inferhub"
+INFERHUB_MODEL = "zai/glm-4.6v"
+INFERHUB_BASE_URL = "https://api.inferhub.dev/v1"
+
+# Buat bucket dulu:
+#   npx wrangler r2 bucket create rescooker-tts
+# Lalu aktifkan binding ini.
+# [[r2_buckets]]
+# binding = "TTS_BUCKET"
+# bucket_name = "rescooker-tts"
