@@ -196,6 +196,7 @@ tts.rescooker.app
 | `ALLOWED_VOICES` | Voice yang boleh diminta |
 | `TTS_RATE` | Kecepatan bicara, 0.5 sampai 2 |
 | `MAX_CHARS` | Batas panjang teks |
+| `VISION_TIMEOUT_MS` | Timeout provider vision, default 120000 |
 
 ## Keamanan
 

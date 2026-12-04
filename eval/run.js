@@ -30,7 +30,7 @@ function parseArgs(argv) {
     model: null,
     maxDim: 1280,
     limit: null,
-    timeoutMs: 30000,
+    timeoutMs: 120000,
     only: null,
     dryRun: false,
     verbose: false,
@@ -126,7 +126,7 @@ Options:
   --model <name>              default: dari ground-truth, lalu gemini-3-flash-preview
   --max-dim <px>              default: 1280 (0 = kirim file asli)
   --limit <n>                 proses n gambar pertama
-  --timeout-ms <n>            timeout per request (default: 30000)
+  --timeout-ms <n>            timeout per request (default: 120000)
   --only <file,file>          proses hanya file tertentu
   --ground-truth <path>       default: eval/ground-truth.json
   --images <dir>              default: eval/images

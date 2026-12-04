@@ -16,18 +16,18 @@ Buka `http://localhost:8000`. Jangan pakai `file://`, kamera dan geolocation but
 
 Ada dua jalur AI: scan vision dan pembuatan resep.
 
-**Scan vision** bisa lewat Cloudflare Worker. Kalau Worker dikonfigurasi, browser tidak pegang API key sama sekali karena prompt dan schema ada di Worker.
+**Scan vision** memakai Cloudflare Worker. Prompt dan schema ada di Worker, browser tidak pegang API key. Default Worker app adalah `https://rescooker-tts.blushing-angle.workers.dev`, dengan provider vision InferHub dan model `zai/glm-4.6v`.
+
+**Resep** juga lewat Worker, jadi browser tidak butuh API key. Kalau Worker gagal, app menampilkan resep contoh dan tidak membuka modal API key.
+
+Untuk override lokal atau ganti Worker, pakai:
 
 ```js
-localStorage.setItem('rescooker.visionUrl', 'https://tts.domainmu.dev');
+localStorage.setItem('rescooker.workerUrl', 'https://worker.domainmu.dev');
 location.reload();
 ```
 
-Worker default memakai InferHub dengan model `zai/glm-4.6v`, fallback ke Gemini native.
-
-**Resep** juga bisa lewat Worker. Kalau Worker dikonfigurasi, browser tidak butuh API key untuk resep. Tanpa Worker, klik tombol API key di header dan masukkan Gemini API key untuk mode dev. Key disimpan di `sessionStorage`.
-
-Kalau tidak ada Worker, scan dan resep memakai API key langsung. Kalau Worker gagal di tengah jalan, app menampilkan error atau resep contoh dan tidak membuka modal API key.
+Tanpa Worker, scan memakai API key langsung. Kalau Worker gagal di tengah jalan, app menampilkan error dan tidak membuka modal API key.
 
 ## Build CSS
 
@@ -100,6 +100,8 @@ Worker menangani dua hal: TTS dan vision proxy. Endpoint:
 | `POST /api/recipe` | Generate resep dengan schema safety |
 | `GET /api/tts` | Text to speech dengan cache |
 | `GET /health` | Status provider |
+
+App memakai default Worker `https://rescooker-tts.blushing-angle.workers.dev`. Bisa dioverride dengan `rescooker.workerUrl` untuk deployment berbeda.
 
 Menjalankan lokal:
 

@@ -40,6 +40,7 @@ Aturan:
 - Jangan mengarang bahan yang tidak terlihat.
 - Jangan masukkan objek non-pangan seperti kendaraan, peralatan, hewan, atau orang.
 - Gunakan nama bahan yang umum di Indonesia.
+- Bedakan bahan yang mirip: bawang merah adalah umbi berlapis merah atau ungu, sedangkan bawang daun adalah batang dan daun hijau panjang.
 - Jika satu bahan muncul beberapa kali, gabungkan menjadi satu item.
 - Maksimal 20 item.
 - Beri confidence 0 sampai 1. Gunakan nilai di bawah 0.6 jika ragu.
