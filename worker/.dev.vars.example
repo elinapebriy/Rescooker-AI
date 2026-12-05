@@ -8,6 +8,9 @@
 VISION_PROVIDER=inferhub
 INFERHUB_API_KEY=...
 INFERHUB_MODEL=zai/glm-4.6v
+INFERHUB_RECIPE_MODEL=ag/gemini-3.8-flash-high
+INFERHUB_RECIPE_FALLBACK_MODELS=ag/gemini-4-hydrogen,zai/glm-5.3-flash
+RECIPE_TIMEOUT_MS=45000
 # INFERHUB_BASE_URL=https://api.inferhub.dev/v1
 
 # Fallback vision tanpa InferHub:

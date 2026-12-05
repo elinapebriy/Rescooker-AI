@@ -18,7 +18,7 @@ Ada dua jalur AI: scan vision dan pembuatan resep.
 
 **Scan vision** memakai Cloudflare Worker. Prompt dan schema ada di Worker, browser tidak pegang API key. Default Worker app adalah `https://rescooker-tts.blushing-angle.workers.dev`, dengan provider vision InferHub dan model `zai/glm-4.6v`.
 
-**Resep** juga lewat Worker, jadi browser tidak butuh API key. Kalau Worker gagal, app menampilkan resep contoh dan tidak membuka modal API key.
+**Resep** juga lewat Worker dan InferHub, jadi browser tidak butuh API key. Model recipe-nya `ag/gemini-3.8-flash-high`. Kalau Worker gagal, app menampilkan resep contoh dan tidak membuka modal API key.
 
 Untuk override lokal atau ganti Worker, pakai:
 
@@ -92,12 +92,12 @@ Sumber default `Sultannn/id_recipe` berlisensi MIT. TKPI 2020 dokumen pemerintah
 
 ## Worker
 
-Worker menangani dua hal: TTS dan vision proxy. Endpoint:
+Worker menangani TTS, vision proxy, dan recipe proxy. Endpoint:
 
 | Endpoint | Fungsi |
 |---|---|
 | `POST /api/vision` | Scan bahan, memakai InferHub atau Gemini |
-| `POST /api/recipe` | Generate resep dengan schema safety |
+| `POST /api/recipe` | Generate resep dengan prompt safety via InferHub |
 | `GET /api/tts` | Text to speech dengan cache |
 | `GET /health` | Status provider |
 

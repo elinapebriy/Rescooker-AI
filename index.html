@@ -168,7 +168,7 @@
                     <label class="flex items-start gap-2.5 cursor-pointer select-none">
                         <input type="checkbox" id="privacy-consent" class="mt-0.5 w-6 h-6 rounded accent-pantry-leaf">
                         <span class="text-pantry-ink leading-relaxed">
-                            <strong>Persetujuan:</strong> Foto dikirim ke Google Gemini untuk dianalisis. Tidak disimpan.
+                            <strong>Persetujuan:</strong> Foto dikirim ke Cloudflare Worker dan diteruskan ke InferHub untuk dianalisis. Tidak disimpan oleh app.
                         </span>
                     </label>
                 </div>
@@ -886,7 +886,7 @@
             || localStorage.getItem('rescooker.workerUrl')
             || DEFAULT_WORKER_URL
         );
-        const RECIPE_TIMEOUT_MS = 120000;
+        const RECIPE_TIMEOUT_MS = 45000;
         const VISION_TIMEOUT_MS = 120000;
         const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRmQBAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==';
 
@@ -2076,8 +2076,8 @@ Bahan tersedia: ${ingredientSummary}.
 Alat masak: ${tool}.
 Preferensi waktu/biaya: ${timeBudget}.
 
-Buat 2 rekomendasi resep praktis khas Indonesia yang WAJIB memprioritaskan bahan berstatus PRIORITAS TINGGI (HIGH) terlebih dahulu agar tidak terbuang.
-Kembalikan JSON array berisi objek dengan properti:
+Buat 1 rekomendasi resep praktis khas Indonesia yang WAJIB memprioritaskan bahan berstatus PRIORITAS TINGGI (HIGH) terlebih dahulu agar tidak terbuang.
+Kembalikan JSON array berisi TEPAT SATU objek dengan properti:
 - title (string)
 - servings (angka porsi, 1 sampai 4)
 - prepTime (string)

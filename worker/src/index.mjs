@@ -1,5 +1,5 @@
 import { callGeminiVision, callInferhubVision } from './vision.mjs';
-import { callGeminiRecipe, validateRecipeRescuedItems } from './recipe.mjs';
+import { callInferhubRecipe, normalizeRecipeResponse } from './recipe.mjs';
 
 const CACHE_VERSION = 'v1';
 const DEFAULT_VOICE = 'id-ID-GadisNeural';
@@ -308,12 +308,12 @@ async function handleRecipe(request, env, cors) {
     shelfLife: item.shelfLife.trim()
   }));
 
-  if (!env.GEMINI_API_KEY) {
+  if (!env.INFERHUB_API_KEY) {
     return jsonResponse({ error: 'recipe_not_configured' }, 502, cors);
   }
 
   try {
-    const result = await callGeminiRecipe({
+    const result = await callInferhubRecipe({
       ingredients: safeIngredients,
       tool,
       timeBudget,
@@ -321,18 +321,15 @@ async function handleRecipe(request, env, cors) {
     });
 
     const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    const cleanedJson = rawText.replace(/```json\s*|```\s*/gi, '').trim();
-    const recipes = JSON.parse(cleanedJson);
-    if (!Array.isArray(recipes) || recipes.length === 0 || recipes.length > 4) {
-      throw new Error('recipe count invalid');
-    }
+    const recipes = normalizeRecipeResponse(rawText, safeIngredients);
+    const validatedResult = {
+      ...result,
+      candidates: [{
+        content: { parts: [{ text: JSON.stringify(recipes) }] }
+      }]
+    };
 
-    const invalidItems = validateRecipeRescuedItems(recipes, safeIngredients);
-    if (invalidItems.length > 0) {
-      throw new Error(`rescued item not allowed: ${invalidItems[0]}`);
-    }
-
-    return new Response(JSON.stringify(result), {
+    return new Response(JSON.stringify(validatedResult), {
       status: 200,
       headers: {
         ...cors,
@@ -359,7 +356,8 @@ export default {
       return jsonResponse({
         ok: true,
         ttsProvider: env.TTS_PROVIDER || 'azure',
-        visionProvider: String(env.VISION_PROVIDER || (env.INFERHUB_API_KEY ? 'inferhub' : (env.GEMINI_API_KEY ? 'gemini' : '')) || 'not_configured')
+        visionProvider: String(env.VISION_PROVIDER || (env.INFERHUB_API_KEY ? 'inferhub' : (env.GEMINI_API_KEY ? 'gemini' : '')) || 'not_configured'),
+        recipeProvider: env.INFERHUB_API_KEY ? 'inferhub' : 'not_configured'
       }, 200, cors);
     }
 

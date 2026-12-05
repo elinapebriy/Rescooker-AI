@@ -12,9 +12,10 @@ import {
   callInferhubVision
 } from '../src/vision.mjs';
 import {
-  buildRecipePayload,
+  buildInferhubRecipePayload,
+  normalizeRecipeResponse,
   validateRecipeRescuedItems,
-  callGeminiRecipe
+  callInferhubRecipe
 } from '../src/recipe.mjs';
 
 test('normalizes symbols for speech', () => {
@@ -292,31 +293,177 @@ test('vision proxy routes to InferHub provider', async () => {
   assert.equal(body.candidates[0].content.parts[0].text, '[{"name":"Kangkung"}]');
 });
 
-test('builds recipe payload with safety schema', () => {
+const VALID_RECIPE_TEXT = JSON.stringify([{
+  title: 'Tempe Goreng',
+  servings: 2,
+  prepTime: '15 menit, wajan',
+  rescuedItems: ['Tempe'],
+  extraPantry: ['Bawang putih', 'Garam'],
+  steps: ['Potong tempe', 'Panaskan wajan', 'Goreng hingga matang'],
+  zeroWasteTip: 'Simpan sisa tempe di wadah tertutup',
+  allergens: ['kedelai'],
+  halalStatus: 'perlu_dicek',
+  safetyWarnings: []
+}]);
+
+test('builds InferHub recipe payload with safety prompt', () => {
   const ingredients = [{ name: 'Tempe', priority: 'MEDIUM', shelfLife: '2-3 hari' }];
-  const payload = buildRecipePayload({
+  const payload = buildInferhubRecipePayload({
     ingredients,
     tool: 'Wajan',
-    timeBudget: 'Praktis'
+    timeBudget: 'Praktis',
+    model: 'ag/gemini-3.8-flash-high'
   });
 
-  assert.match(payload.contents[0].parts[0].text, /safetyWarnings/);
-  assert.match(payload.contents[0].parts[0].text, /perlu_dicek/);
-  assert.equal(payload.generationConfig.responseSchema.items.properties.allergens.type, 'ARRAY');
-  assert.ok(payload.generationConfig.responseSchema.items.required.includes('safetyWarnings'));
+  assert.equal(payload.model, 'ag/gemini-3.8-flash-high');
+  assert.equal(payload.temperature, 0.3);
+  assert.match(payload.messages[0].content, /TEPAT SATU objek/);
+  assert.match(payload.messages[0].content, /safetyWarnings/);
+  assert.match(payload.messages[0].content, /perlu_dicek/);
+});
+
+test('callInferhubRecipe maps OpenAI response to Gemini shape', async () => {
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url: String(url), options });
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: VALID_RECIPE_TEXT } }],
+      usage: { total_tokens: 15 }
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+
+  const env = {
+    INFERHUB_API_KEY: 'test-key',
+    INFERHUB_RECIPE_MODEL: 'ag/gemini-3.8-flash-high',
+    INFERHUB_BASE_URL: 'https://api.inferhub.dev/v1',
+    RECIPE_TIMEOUT_MS: '45000'
+  };
+  const result = await callInferhubRecipe({
+    ingredients: [{ name: 'Tempe', priority: 'MEDIUM', shelfLife: '2-3 hari' }],
+    tool: 'Wajan',
+    timeBudget: 'Praktis',
+    env,
+    fetchImpl
+  });
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://api.inferhub.dev/v1/chat/completions');
+  assert.equal(calls[0].options.headers.Authorization, 'Bearer test-key');
+  const payload = JSON.parse(calls[0].options.body);
+  assert.equal(payload.model, 'ag/gemini-3.8-flash-high');
+  assert.match(payload.messages[0].content, /safetyWarnings/);
+  assert.equal(result.candidates[0].content.parts[0].text, VALID_RECIPE_TEXT);
+  assert.equal(result.usageMetadata.totalTokenCount, 15);
+});
+
+test('callInferhubRecipe falls back when primary model has no capacity', async () => {
+  const calls = [];
+  const responses = [
+    () => new Response(JSON.stringify({
+      error: { message: 'no available provider for ag/gemini-3.8-flash-high', type: 'no_capacity' }
+    }), { status: 503, headers: { 'Content-Type': 'application/json' } }),
+    () => new Response(JSON.stringify({
+      choices: [{ message: { content: VALID_RECIPE_TEXT } }],
+      usage: { total_tokens: 18 }
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  ];
+
+  const fetchImpl = async (url, options) => {
+    calls.push({ url: String(url), options });
+    return responses[calls.length - 1]();
+  };
+
+  const env = {
+    INFERHUB_API_KEY: 'test-key',
+    INFERHUB_RECIPE_MODEL: 'ag/gemini-3.8-flash-high',
+    INFERHUB_RECIPE_FALLBACK_MODELS: 'ag/gemini-4-hydrogen,zai/glm-5.3-flash',
+    INFERHUB_BASE_URL: 'https://api.inferhub.dev/v1',
+    RECIPE_TIMEOUT_MS: '45000'
+  };
+  const result = await callInferhubRecipe({
+    ingredients: [{ name: 'Tempe', priority: 'MEDIUM', shelfLife: '2-3 hari' }],
+    tool: 'Wajan',
+    timeBudget: 'Praktis',
+    env,
+    fetchImpl
+  });
+
+  assert.equal(calls.length, 2);
+  assert.equal(JSON.parse(calls[0].options.body).model, 'ag/gemini-3.8-flash-high');
+  assert.equal(JSON.parse(calls[1].options.body).model, 'ag/gemini-4-hydrogen');
+  assert.equal(result.model, 'ag/gemini-4-hydrogen');
+  assert.equal(result.candidates[0].content.parts[0].text, VALID_RECIPE_TEXT);
+  assert.equal(result.usageMetadata.totalTokenCount, 18);
+});
+
+test('normalizes and validates one recipe response', () => {
+  const ingredients = [{ name: 'Tempe', priority: 'MEDIUM', shelfLife: '2-3 hari' }];
+  const recipes = normalizeRecipeResponse('```json\n' + VALID_RECIPE_TEXT + '\n```', ingredients);
+
+  assert.equal(recipes.length, 1);
+  assert.equal(recipes[0].title, 'Tempe Goreng');
+  assert.deepEqual(recipes[0].rescuedItems, ['Tempe']);
+  assert.deepEqual(recipes[0].allergens, ['kedelai']);
+  assert.equal(recipes[0].halalStatus, 'perlu_dicek');
+});
+
+test('rejects multiple recipe responses', () => {
+  const ingredients = [{ name: 'Tempe', priority: 'MEDIUM', shelfLife: '2-3 hari' }];
+  const rawText = JSON.stringify([JSON.parse(VALID_RECIPE_TEXT)[0], JSON.parse(VALID_RECIPE_TEXT)[0]]);
+
+  assert.throws(
+    () => normalizeRecipeResponse(rawText, ingredients),
+    /tepat satu/
+  );
+});
+
+test('rejects invalid recipe allergens', () => {
+  const ingredients = [{ name: 'Tempe', priority: 'MEDIUM', shelfLife: '2-3 hari' }];
+  const recipe = JSON.parse(VALID_RECIPE_TEXT)[0];
+  recipe.allergens = ['udang'];
+  const rawText = JSON.stringify([recipe]);
+
+  assert.throws(
+    () => normalizeRecipeResponse(rawText, ingredients),
+    /Allergen tidak valid/
+  );
+});
+
+test('normalizes scalar optional recipe arrays', () => {
+  const ingredients = [{ name: 'Tempe', priority: 'MEDIUM', shelfLife: '2-3 hari' }];
+  const recipe = JSON.parse(VALID_RECIPE_TEXT)[0];
+  recipe.allergens = 'Kedelai';
+  recipe.safetyWarnings = 'Periksa tanggal kedaluwarsa';
+  const recipes = normalizeRecipeResponse(JSON.stringify([recipe]), ingredients);
+
+  assert.deepEqual(recipes[0].allergens, ['kedelai']);
+  assert.deepEqual(recipes[0].safetyWarnings, ['Periksa tanggal kedaluwarsa']);
+});
+
+test('callInferhubRecipe throws without key', async () => {
+  await assert.rejects(
+    () => callInferhubRecipe({
+      ingredients: [{ name: 'Tempe', priority: 'MEDIUM', shelfLife: '2-3 hari' }],
+      tool: 'Wajan',
+      timeBudget: 'Praktis',
+      env: {},
+      fetchImpl: async () => new Response('{}', { status: 200 })
+    }),
+    /INFERHUB_API_KEY/
+  );
 });
 
 test('rejects rescued items outside provided ingredients', () => {
   const ingredients = [{ name: 'Tempe' }, { name: 'Kangkung' }];
   const recipes = [
     { rescuedItems: ['Tempe', 'Kangkung'] },
-    { rescuedItems: ['Ayam goreng'] }
+    { rescuedItems: ['Tempe Goreng'] }
   ];
   const invalid = validateRecipeRescuedItems(recipes, ingredients);
-  assert.deepEqual(invalid, ['Ayam goreng']);
+  assert.deepEqual(invalid, ['Tempe Goreng']);
 });
 
-test('recipe proxy returns Gemini response', async () => {
+test('recipe proxy routes to InferHub', async () => {
   globalThis.caches = {
     default: {
       async match() { return undefined; },
@@ -325,8 +472,9 @@ test('recipe proxy returns Gemini response', async () => {
   };
 
   const env = {
-    GEMINI_API_KEY: 'test-key',
-    GEMINI_RECIPE_MODEL: 'test-model',
+    INFERHUB_API_KEY: 'test-key',
+    INFERHUB_RECIPE_MODEL: 'ag/gemini-3.8-flash-high',
+    INFERHUB_BASE_URL: 'https://api.inferhub.dev/v1',
     ALLOWED_ORIGIN: 'http://localhost:8765'
   };
 
@@ -334,7 +482,7 @@ test('recipe proxy returns Gemini response', async () => {
   globalThis.fetch = async (url, options) => {
     captured = { url: String(url), body: JSON.parse(options.body) };
     return new Response(JSON.stringify({
-      candidates: [{ content: { parts: [{ text: '[{"title":"Tempe Goreng","rescuedItems":["Tempe"]}]' } ] } }],
+      choices: [{ message: { content: VALID_RECIPE_TEXT } }],
     }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   };
 
@@ -353,9 +501,10 @@ test('recipe proxy returns Gemini response', async () => {
 
   const body = await response.json();
   assert.equal(response.status, 200);
-  assert.match(captured.url, /models\/test-model:generateContent/);
-  assert.equal(captured.body.generationConfig.responseSchema.items.properties.halalStatus.enum[0], 'perlu_dicek');
-  assert.equal(body.candidates[0].content.parts[0].text, '[{"title":"Tempe Goreng","rescuedItems":["Tempe"]}]');
+  assert.match(captured.url, /chat\/completions$/);
+  assert.equal(captured.body.model, 'ag/gemini-3.8-flash-high');
+  assert.match(captured.body.messages[0].content, /perlu_dicek/);
+  assert.deepEqual(JSON.parse(body.candidates[0].content.parts[0].text), JSON.parse(VALID_RECIPE_TEXT));
 });
 
 test('recipe proxy rejects rescued items outside provided ingredients', async () => {
@@ -365,11 +514,19 @@ test('recipe proxy rejects rescued items outside provided ingredients', async ()
       async put() {}
     }
   };
+  const invalidRecipe = JSON.parse(VALID_RECIPE_TEXT)[0];
+  invalidRecipe.title = 'Ayam Goreng';
+  invalidRecipe.rescuedItems = ['Ayam'];
+  invalidRecipe.allergens = [];
   globalThis.fetch = async () => new Response(JSON.stringify({
-    candidates: [{ content: { parts: [{ text: '[{"title":"Ayam Goreng","rescuedItems":["Ayam"]}]' } ] } }],
+    choices: [{ message: { content: JSON.stringify([invalidRecipe]) } }],
   }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
-  const env = { GEMINI_API_KEY: 'test-key', ALLOWED_ORIGIN: 'http://localhost:8765' };
+  const env = {
+    INFERHUB_API_KEY: 'test-key',
+    INFERHUB_RECIPE_MODEL: 'ag/gemini-3.8-flash-high',
+    ALLOWED_ORIGIN: 'http://localhost:8765'
+  };
   const response = await worker.fetch(new Request('http://worker.local/api/recipe', {
     method: 'POST',
     headers: {

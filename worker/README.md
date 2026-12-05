@@ -95,16 +95,18 @@ Content-Type: application/json
 
 Aturan:
 
-- Prompt dan schema resep disimpan di Worker.
+- Prompt dan aturan resep disimpan di Worker.
 - Hanya bahan `HIGH`, `MEDIUM`, atau `SAFE` yang boleh masuk.
 - `rescuedItems` divalidasi terhadap bahan yang dikirim.
 - Maksimal 30 bahan.
-- Provider memakai Gemini native dengan `GEMINI_API_KEY`.
+- Provider memakai InferHub dengan model `ag/gemini-3.8-flash-high`.
 
 Config:
 
 ```toml
-GEMINI_RECIPE_MODEL = "gemini-3-flash-preview"
+INFERHUB_RECIPE_MODEL = "ag/gemini-3.8-flash-high"
+INFERHUB_RECIPE_FALLBACK_MODELS = "ag/gemini-4-hydrogen,zai/glm-5.3-flash"
+RECIPE_TIMEOUT_MS = "45000"
 ```
 
 ## Vision proxy
