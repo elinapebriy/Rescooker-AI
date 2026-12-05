@@ -119,6 +119,54 @@ function jsonResponse(body, status, cors) {
   });
 }
 
+const RATE_LIMIT_PERIOD_SECONDS = 60;
+const RATE_LIMITS = {
+  vision: 10,
+  recipe: 6,
+  tts: 30
+};
+
+function getClientIp(request) {
+  return request.headers.get('CF-Connecting-IP') || 'unknown';
+}
+
+async function enforceRateLimit(request, env, scope) {
+  const limiter = env?.RATE_LIMIT_DO;
+  if (!limiter?.idFromName) {
+    const fallback = env?.[`${scope.toUpperCase()}_RATE_LIMITER`];
+    if (!fallback?.limit) {
+      return { success: true };
+    }
+
+    return fallback.limit({ key: `${scope}:${getClientIp(request)}` });
+  }
+
+  const key = `${scope}:${getClientIp(request)}`;
+  const objectId = limiter.idFromName(key);
+  const object = limiter.get(objectId);
+  const response = await object.fetch('https://rate-limit.internal/check', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      key: `${scope}:${getClientIp(request)}`,
+      limit: RATE_LIMITS[scope],
+      periodSeconds: RATE_LIMIT_PERIOD_SECONDS
+    })
+  });
+  const result = await response.json().catch(() => ({}));
+  return {
+    success: response.ok && result.success === true,
+    retryAfterSeconds: result.retryAfterSeconds || RATE_LIMIT_PERIOD_SECONDS
+  };
+}
+
+function rateLimitExceeded(cors, retryAfterSeconds = RATE_LIMIT_PERIOD_SECONDS) {
+  return jsonResponse({ error: 'rate_limited' }, 429, {
+    ...cors,
+    'Retry-After': String(Math.max(1, retryAfterSeconds))
+  });
+}
+
 function audioHeaders(contentType, cors, key) {
   return {
     ...cors,
@@ -211,6 +259,11 @@ async function handleVision(request, env, cors) {
     return jsonResponse({ error: 'forbidden_origin' }, 403, cors);
   }
 
+  const rateLimit = await enforceRateLimit(request, env, 'vision');
+  if (!rateLimit.success) {
+    return rateLimitExceeded(cors, rateLimit.retryAfterSeconds);
+  }
+
   const maxChars = Number(env.MAX_IMAGE_CHARS) || 8000000;
   const contentLength = Number(request.headers.get('content-length'));
   if (Number.isFinite(contentLength) && contentLength > maxChars + 1000) {
@@ -272,6 +325,11 @@ async function handleRecipe(request, env, cors) {
 
   if (!isAllowedOrigin(request.headers.get('Origin'), env)) {
     return jsonResponse({ error: 'forbidden_origin' }, 403, cors);
+  }
+
+  const rateLimit = await enforceRateLimit(request, env, 'recipe');
+  if (!rateLimit.success) {
+    return rateLimitExceeded(cors, rateLimit.retryAfterSeconds);
   }
 
   let body;
@@ -343,6 +401,62 @@ async function handleRecipe(request, env, cors) {
   }
 }
 
+export class RateLimitDO {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+  }
+
+  async fetch(request) {
+    if (request.method !== 'POST') {
+      return Response.json({ error: 'method_not_allowed' }, { status: 405 });
+    }
+
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return Response.json({ error: 'invalid_json' }, { status: 400 });
+    }
+
+    const key = String(body?.key || '');
+    const limit = Number(body?.limit);
+    const periodSeconds = Number(body?.periodSeconds);
+    if (!key || key.length > 256 || !Number.isInteger(limit) || limit < 1 || periodSeconds !== 60) {
+      return Response.json({ error: 'invalid_rate_limit' }, { status: 400 });
+    }
+
+    const now = Date.now();
+    const stored = await this.state.storage.get(key);
+    const activeWindow = stored?.resetAt && stored.resetAt > now;
+    const resetAt = activeWindow ? stored.resetAt : now + periodSeconds * 1000;
+    const count = activeWindow ? Number(stored.count) + 1 : 1;
+    await this.state.storage.put(key, { count, resetAt });
+
+    if (!await this.state.storage.getAlarm()) {
+      await this.state.storage.setAlarm(resetAt + 1000);
+    }
+
+    const success = count <= limit;
+    return Response.json({
+      success,
+      count,
+      limit,
+      resetAt,
+      retryAfterSeconds: success ? 0 : Math.max(1, Math.ceil((resetAt - now) / 1000))
+    });
+  }
+
+  async alarm() {
+    const now = Date.now();
+    const entries = await this.state.storage.list();
+    const expiredKeys = [...entries].filter(([, value]) => value?.resetAt <= now).map(([key]) => key);
+    if (expiredKeys.length > 0) {
+      await this.state.storage.delete(expiredKeys);
+    }
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -379,6 +493,11 @@ export default {
 
     if (!isAllowedOrigin(request.headers.get('Origin'), env)) {
       return jsonResponse({ error: 'forbidden_origin' }, 403, cors);
+    }
+
+    const rateLimit = await enforceRateLimit(request, env, 'tts');
+    if (!rateLimit.success) {
+      return rateLimitExceeded(cors, rateLimit.retryAfterSeconds);
     }
 
     const text = normalizeSpeechText(url.searchParams.get('text') || '');

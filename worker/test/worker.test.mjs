@@ -5,7 +5,8 @@ import worker, {
   escapeXml,
   buildSsml,
   createSilentWav,
-  makeCacheKey
+  makeCacheKey,
+  RateLimitDO
 } from '../src/index.mjs';
 import {
   buildInferhubVisionPayload,
@@ -543,4 +544,133 @@ test('recipe proxy rejects rescued items outside provided ingredients', async ()
   assert.equal(response.status, 502);
   const body = await response.json();
   assert.equal(body.error, 'recipe_failed');
+});
+
+function createRateLimiter({ success = true } = {}) {
+  const calls = [];
+  return {
+    calls,
+    limit(request) {
+      calls.push(request);
+      return { success };
+    }
+  };
+}
+
+test('rate limits text to speech per client and endpoint', async () => {
+  globalThis.caches = {
+    default: {
+      async match() { return undefined; },
+      async put() {}
+    }
+  };
+  const limiter = createRateLimiter({ success: false });
+  const env = {
+    TTS_PROVIDER: 'mock',
+    ALLOWED_ORIGIN: 'http://localhost:8765',
+    ALLOWED_VOICES: 'id-ID-GadisNeural',
+    TTS_RATE: '0.95',
+    TTS_RATE_LIMITER: limiter
+  };
+  const ctx = { waitUntil(promise) { return promise; } };
+  const makeRequest = () => worker.fetch(new Request('http://worker.local/api/tts?text=Halo', {
+    headers: {
+      Origin: 'http://localhost:8765',
+      'CF-Connecting-IP': '203.0.113.10'
+    }
+  }), env, ctx);
+
+  const blocked = await makeRequest();
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.headers.get('Retry-After'), '60');
+  const body = await blocked.json();
+  assert.equal(body.error, 'rate_limited');
+  assert.deepEqual(limiter.calls, [{ key: 'tts:203.0.113.10' }]);
+});
+
+test('strictly counts rate limit windows in Durable Object storage', async () => {
+  const storage = new Map();
+  const alarms = [];
+  const state = {
+    storage: {
+      async get(key) { return storage.get(key); },
+      async put(key, value) { storage.set(key, value); },
+      async delete(key) { return storage.delete(key); },
+      async list() { return storage; },
+      async getAlarm() { return alarms.at(-1) || null; },
+      async setAlarm(time) { alarms.push(time); }
+    }
+  };
+  const rateLimitDO = new RateLimitDO(state, {});
+  const request = (ip) => new Request('https://rate-limit.internal/check', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key: `recipe:${ip}`, limit: 2, periodSeconds: 60 })
+  });
+
+  const first = await rateLimitDO.fetch(request('203.0.113.20'));
+  const second = await rateLimitDO.fetch(request('203.0.113.20'));
+  const third = await rateLimitDO.fetch(request('203.0.113.20'));
+  const otherClient = await rateLimitDO.fetch(request('203.0.113.21'));
+
+  assert.deepEqual([...storage.keys()], ['recipe:203.0.113.20', 'recipe:203.0.113.21']);
+  const stored = storage.get('recipe:203.0.113.20');
+  assert.equal(stored.count, 3);
+  assert.equal(stored.resetAt, alarms.at(-1) - 1000);
+  assert.equal((await first.json()).success, true);
+  assert.equal((await second.json()).success, true);
+  assert.equal((await third.json()).success, false);
+  assert.equal((await otherClient.json()).success, true);
+});
+
+test('allows different clients and endpoints with independent rate limit keys', async () => {
+  globalThis.caches = {
+    default: {
+      async match() { return undefined; },
+      async put() {}
+    }
+  };
+  const visionLimiter = createRateLimiter();
+  const recipeLimiter = createRateLimiter();
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    choices: [{ message: { content: VALID_RECIPE_TEXT } }],
+  }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const env = {
+    ALLOWED_ORIGIN: 'http://localhost:8765',
+    VISION_PROVIDER: 'gemini',
+    GEMINI_API_KEY: 'test-key',
+    VISION_RATE_LIMITER: visionLimiter,
+    RECIPE_RATE_LIMITER: recipeLimiter,
+    INFERHUB_API_KEY: 'test-key',
+    INFERHUB_RECIPE_MODEL: 'ag/gemini-3.8-flash-high'
+  };
+  const ctx = { waitUntil(promise) { return promise; } };
+
+  const visionResponse = await worker.fetch(new Request('http://worker.local/api/vision', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Origin: 'http://localhost:8765',
+      'CF-Connecting-IP': '203.0.113.10'
+    },
+    body: JSON.stringify({ image: 'abc123', mimeType: 'image/jpeg' })
+  }), env, ctx);
+  assert.equal(visionResponse.status, 200);
+  assert.deepEqual(visionLimiter.calls, [{ key: 'vision:203.0.113.10' }]);
+
+  const recipeResponse = await worker.fetch(new Request('http://worker.local/api/recipe', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Origin: 'http://localhost:8765',
+      'CF-Connecting-IP': '203.0.113.11'
+    },
+    body: JSON.stringify({
+      ingredients: [{ name: 'Tempe', priority: 'MEDIUM', shelfLife: '2-3 hari' }],
+      tool: 'Wajan',
+      timeBudget: 'Praktis'
+    })
+  }), env, ctx);
+  assert.equal(recipeResponse.status, 200);
+  assert.deepEqual(recipeLimiter.calls, [{ key: 'recipe:203.0.113.11' }]);
 });

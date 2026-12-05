@@ -200,13 +200,21 @@ tts.rescooker.app
 | `MAX_CHARS` | Batas panjang teks |
 | `VISION_TIMEOUT_MS` | Timeout provider vision, default 120000 |
 
+Rate limit memakai SQLite-backed Durable Object supaya strict dan global:
+
+| Binding | Scope | Limit |
+|---|---|---|
+| `RATE_LIMIT_DO` | Per IP dan endpoint | Vision 10, recipe 6, TTS 30 per 60 detik |
+
+Kalau limit terlampaui, Worker menjawab `429` dengan header `Retry-After` sesuai sisa window.
+
 ## Keamanan
 
 - API key hanya di Worker Secret.
 - Voice divalidasi terhadap allowlist.
 - Teks dibatasi `MAX_CHARS`.
 - Origin dicek untuk request browser.
-- Tetap pasang rate limit di Cloudflare WAF untuk `/api/tts`.
+- `/api/vision`, `/api/recipe`, dan `/api/tts` punya rate limit per IP.
 - Jangan log teks lengkap. Log hanya error provider.
 
 ## Catatan

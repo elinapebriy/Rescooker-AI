@@ -51,7 +51,7 @@ Jalankan ulang setiap kali menambah class Tailwind baru di `index.html`.
 | `assets/food-lexicon.js` | Kamus bahan dan daftar non-pangan |
 | `eval/` | Harness eval vision |
 | `scripts/audit-candidates.js` | Audit kandidat bahan dari resep dan TKPI |
-| `worker/` | Cloudflare Worker untuk TTS dan vision proxy |
+| `worker/` | Cloudflare Worker untuk TTS, vision proxy, dan recipe proxy |
 | `src/tailwind.css` | Sumber direktif Tailwind |
 | `tailwind.config.js` | Tema warna dan font |
 
@@ -102,6 +102,8 @@ Worker menangani TTS, vision proxy, dan recipe proxy. Endpoint:
 | `GET /health` | Status provider |
 
 App memakai default Worker `https://rescooker-tts.blushing-angle.workers.dev`. Bisa dioverride dengan `rescooker.workerUrl` untuk deployment berbeda.
+
+Worker memasang rate limit strict per IP dengan SQLite-backed Durable Object: 10 request per menit untuk vision, 6 untuk recipe, dan 30 untuk TTS. Request di atas limit mendapat `429` dengan header `Retry-After`.
 
 Menjalankan lokal:
 

@@ -19,6 +19,16 @@ INFERHUB_RECIPE_FALLBACK_MODELS = "ag/gemini-4-hydrogen,zai/glm-5.3-flash"
 RECIPE_TIMEOUT_MS = "45000"
 INFERHUB_BASE_URL = "https://api.inferhub.dev/v1"
 
+# Rate limits are strict and global through a SQLite-backed Durable Object.
+[durable_objects]
+bindings = [
+  { name = "RATE_LIMIT_DO", class_name = "RateLimitDO" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RateLimitDO"]
+
 # Buat bucket dulu:
 #   npx wrangler r2 bucket create rescooker-tts
 # Lalu aktifkan binding ini.
