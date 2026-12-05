@@ -127,7 +127,7 @@ export function normalizeRecipeResponse(rawText, ingredients) {
   const steps = asStringArray(raw.steps, 'steps', { min: 3, max: 8, maxLength: 240 });
   const allergens = asOptionalStringArray(raw.allergens, 'allergens', { max: 7, maxLength: 20 })
     .map((item) => normalizeRecipeText(item));
-  const safetyWarnings = asOptionalStringArray(raw.safetyWarnings, 'safetyWarnings', { max: 6, maxLength: 240 });
+  const safetyWarnings = asOptionalStringArray(raw.safetyWarnings, 'safetyWarnings', { max: 6, maxLength: 800 });
   const allowedAllergens = new Set(['telur', 'ikan', 'krustasea', 'kacang', 'susu', 'gluten', 'kedelai']);
   const invalidAllergen = allergens.find((item) => !allowedAllergens.has(item));
   if (invalidAllergen) {
